@@ -22,6 +22,7 @@ Python (the simple AI chat app). Requirements to be filled in below.
 - Events: all events are persisted and readable by the model through tooling.
 - Context: efficient and dynamically managed, so it works with both small and big models.
 - Learning: self-reflects and continuously learns as it works.
+  - Self model: five maintains a model of itself, kept up to date through self-reflection.
 
 ## Goals
 
