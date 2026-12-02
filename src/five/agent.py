@@ -93,7 +93,7 @@ class Agent:
         if len(text) > MAX_MESSAGE_CHARS:
             raise ValueError(f"a message is at most {MAX_MESSAGE_CHARS} characters")
         with self._write:
-            self._db.execute(
+            cur = self._db.execute(
                 "INSERT INTO messages (at, role, content) VALUES (?, 'user', ?)", (utcnow(), text)
             )
             self._db.commit()
@@ -101,7 +101,14 @@ class Agent:
                 Message(role="system", content=self.system),
                 *(Message(role=m.role, content=m.content) for m in self.history()),
             ]
-        reply = self.mlx.complete(messages)
+        try:
+            reply = self.mlx.complete(messages)
+        except Exception:
+            # The model did not answer: the message is not part of the conversation.
+            with self._write:
+                self._db.execute("DELETE FROM messages WHERE id = ?", (cur.lastrowid,))
+                self._db.commit()
+            raise
         return self._save_reply(reply)
 
     async def say_async(self, text: str) -> ChatMessage:

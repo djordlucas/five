@@ -2,8 +2,10 @@
 
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
+from openai import APIConnectionError
 
 from five.agent import Agent
 from five.config import Config
@@ -86,3 +88,25 @@ def test_history_survives_a_new_agent(tmp_path: Path) -> None:
 def test_message_length_limits(tmp_path: Path, text: str) -> None:
     with make_client(tmp_path) as c:
         assert c.post("/api/v1/chat", json={"text": text}).status_code in (400, 422)
+
+
+def test_failed_model_call_leaves_no_message(tmp_path: Path) -> None:
+    class DownMlx(StubMlx):
+        def complete(self, messages: list[Message], max_tokens: int | None = None) -> Completion:
+            raise APIConnectionError(request=httpx.Request("POST", "http://stub:8080/v1/chat/completions"))
+
+    cfg = Config(
+        model="stub",
+        endpoint="http://stub:8080",
+        think=False,
+        max_tokens=128,
+        workspace=tmp_path,
+        home=tmp_path / ".five",
+        chat_db=tmp_path / ".five" / "chat.db",
+        api_addr="127.0.0.1:5555",
+        cors_origins="*",
+    )
+    with TestClient(create_app(cfg, Agent(cfg, DownMlx()))) as c:
+        r = c.post("/api/v1/chat", json={"text": "hello"})
+        assert r.status_code == 502
+        assert c.get("/api/v1/chat").json()["messages"] == []

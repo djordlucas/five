@@ -1,6 +1,7 @@
 """A client for MLX's server (`mlx_lm.server`), on Apple silicon: its OpenAI
 chat completions API, through the `openai` package. One server serves one
-model, the one it was started with, so the model name is only a label.
+model, the one it was started with, and refuses (404) a request naming any
+other — so the model name sent is the server's --model, its repo id.
 
 No num_ctx: MLX grows each request's cache as it needs. Sampling as the old
 five ran qwen3.5: MLX's server samples greedily unless told — at temperature 0

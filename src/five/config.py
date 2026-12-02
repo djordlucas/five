@@ -12,7 +12,9 @@ MLX_ENDPOINT = "http://localhost:8080"
 class Config:
     """How five talks to the model and where it keeps its one conversation."""
 
-    # The model's name, a label: one MLX server serves the model it was started with.
+    # The model's name. MLX's server 404s a request whose model does not match the
+    # one it was started with, so this is the server's --model (its Hugging Face
+    # repo id), not a display label.
     model: str
     # MLX's server (`mlx_lm.server`), which speaks the OpenAI chat completions API.
     endpoint: str
@@ -45,7 +47,7 @@ def load_config(env: dict[str, str] | None = None) -> Config:
     workspace = Path(env.get("FIVE_WORKSPACE") or ".").resolve()
     home = workspace / ".five"
     return Config(
-        model=env.get("FIVE_MODEL") or "mlx-community/Qwen3.5-4B-MLX-4bit",
+        model=env.get("FIVE_MODEL") or "mlx-community/Qwen3.5-4B-MLX-4bit",  # qwen3.5:4b, 4-bit
         endpoint=env.get("FIVE_MLX_ENDPOINT") or MLX_ENDPOINT,
         think=flag(env.get("FIVE_THINK"), "FIVE_THINK"),
         max_tokens=int(env.get("FIVE_MAX_TOKENS") or "8192"),
