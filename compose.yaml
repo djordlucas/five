@@ -1,12 +1,12 @@
 # Development and local runs.
 #
-#   docker compose up -d five          the loop, in the background, with the web
-#                                      UI on port 5555
-#   docker compose run --rm dev        shell in the toolchain, repo at /app
+#   docker compose up -d          five (the API) and the web UI, in the background
+#   docker compose run --rm dev   shell in the toolchain, repo at /app
 #
-# All of five's data lives in ./workspace, mounted at /workspace. Ollama runs on
-# the host, at http://host.docker.internal:11434 — or, with FIVE_LLM=mlx, MLX's
-# servers at :8080 (and :8081, the lead's). Both read .env when it exists.
+# The web UI is served separately from five: the `ui` service runs Vite on
+# :5173 and proxies /api to the `five` service. All of five's data lives in
+# ./workspace, mounted at /workspace. MLX's server runs on the host, at
+# http://host.docker.internal:8080 (`make mlx`). Both read .env when it exists.
 
 services:
   five:
@@ -24,9 +24,25 @@ services:
       - "host.docker.internal:host-gateway"
     ports:
       # Every interface, for remote access. There is no sign-in: whoever reaches
-      # this port can run code as five. FIVE_PUBLISH=127.0.0.1 keeps it local.
+      # this port can chat with five. FIVE_PUBLISH=127.0.0.1 keeps it local.
       - "${FIVE_PUBLISH:-0.0.0.0}:5555:5555"
     restart: unless-stopped
+
+  ui:
+    image: node:24-bookworm-slim
+    working_dir: /app
+    volumes:
+      - ./web:/app
+      # The container's own node_modules: the host's is built for the host platform.
+      - ui-node-modules:/app/node_modules
+    environment:
+      # Vite proxies /api to five, not to a host five.
+      VITE_API_TARGET: http://five:5555
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0 --port 5173 --strictPort"
+    ports:
+      - "${FIVE_UI_PUBLISH:-0.0.0.0}:5173:5173"
+    depends_on:
+      - five
 
   dev:
     build:
@@ -36,18 +52,13 @@ services:
     working_dir: /app
     volumes:
       - .:/app
-      # The container's own node_modules: the host's is built for the host
-      # platform (esbuild ships a native binary per OS and CPU).
-      - dev-node-modules:/app/node_modules
-      - dev-web-node-modules:/app/web/node_modules
+      - dev-venv:/app/.venv
       - ./workspace:/workspace
     env_file:
       - path: .env
         required: false
     environment:
-      FIVE_OLLAMA_ENDPOINT: http://host.docker.internal:11434
       FIVE_MLX_ENDPOINT: http://host.docker.internal:8080
-      FIVE_MLX_LEAD_ENDPOINT: http://host.docker.internal:8081
     extra_hosts:
       - "host.docker.internal:host-gateway"
     stdin_open: true
@@ -55,5 +66,5 @@ services:
     profiles: ["dev"]
 
 volumes:
-  dev-node-modules:
-  dev-web-node-modules:
+  ui-node-modules:
+  dev-venv:
