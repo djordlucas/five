@@ -11,7 +11,8 @@ Python (the simple AI chat app). Requirements to be filled in below.
 
 ## Requirements
 
-_TBD — to be provided._
+- Target system: five as a single-agent LLM system, written in Python.
+- Architecture: API + service layers, with a separate web UI consuming the API.
 
 ## Goals
 
