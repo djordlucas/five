@@ -21,6 +21,7 @@ Python (the simple AI chat app). Requirements to be filled in below.
   - Processes are the background work mechanism, akin to sub-agents. A process can be ephemeral, continuous, scheduled or reactive.
 - Events: all events are persisted and readable by the model through tooling.
 - Context: efficient and dynamically managed, so it works with both small and big models.
+- Learning: self-reflects and continuously learns as it works.
 
 ## Goals
 
