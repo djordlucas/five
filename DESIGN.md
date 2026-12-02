@@ -1,7 +1,8 @@
 # Experiment Design
 
 Design for the experiment being run alongside the base refactor of the app to
-Python (the simple AI chat app). Requirements to be filled in below.
+Python (the simple AI chat app). Requirements are listed below; the remaining
+sections are still to be designed.
 
 ## Context
 
