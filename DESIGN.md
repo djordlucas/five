@@ -18,6 +18,7 @@ Python (the simple AI chat app). Requirements to be filled in below.
 - LLM calls: asynchronous by nature and queued when N max in-flight requests are already running, to keep the system responsive and leave room for concurrency, parallelism and future needs.
 - Tools: supports tool calls from the model, with tools hot-addable at runtime.
 - Self-modification: five can write its own tools, data, memories, knowledge, databases and processes.
+  - Processes are the background work mechanism, akin to sub-agents. A process can be ephemeral, continuous, scheduled or reactive.
 
 ## Goals
 
