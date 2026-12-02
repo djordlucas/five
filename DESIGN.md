@@ -1,0 +1,44 @@
+# Experiment Design
+
+Design for the experiment being run alongside the base refactor of the app to
+Python (the simple AI chat app). Requirements to be filled in below.
+
+## Context
+
+- The app is being refactored from Node/TypeScript to Python in a separate PR.
+- This document captures the experiment design so it can be reviewed and
+  refined independently of the refactor.
+
+## Requirements
+
+_TBD — to be provided._
+
+## Goals
+
+_TBD_
+
+## Non-goals
+
+_TBD_
+
+## Hypotheses
+
+_TBD_
+
+## Variables
+
+- Independent: _TBD_
+- Dependent: _TBD_
+- Controlled: _TBD_
+
+## Metrics
+
+_TBD_
+
+## Protocol
+
+_TBD_
+
+## Risks and open questions
+
+_TBD_
