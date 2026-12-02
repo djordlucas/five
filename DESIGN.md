@@ -14,6 +14,7 @@ Python (the simple AI chat app). Requirements to be filled in below.
 - Target system: five as a single-agent LLM system, written in Python.
 - Architecture: API + service layers, with a separate web UI consuming the API.
 - Internals: capable of concurrency and parallelism in its internal processes.
+- Storage: a workspace (a dedicated filesystem directory) holds its data, either as files or within one or more SQLite databases.
 
 ## Goals
 
