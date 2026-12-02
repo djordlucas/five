@@ -16,6 +16,7 @@ Python (the simple AI chat app). Requirements to be filled in below.
 - Internals: capable of concurrency and parallelism in its internal processes.
 - Storage: a workspace (a dedicated filesystem directory) holds its data, either as files or within one or more SQLite databases.
 - LLM calls: asynchronous by nature and queued when N max in-flight requests are already running, to keep the system responsive and leave room for concurrency, parallelism and future needs.
+- Tools: supports tool calls from the model, with tools hot-addable at runtime.
 
 ## Goals
 
