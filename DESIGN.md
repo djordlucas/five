@@ -24,6 +24,7 @@ Python (the simple AI chat app). Requirements to be filled in below.
 - Learning: self-reflects and continuously learns as it works.
   - Self model: five maintains a model of itself, kept up to date through self-reflection.
 - Autonomy: moves forward on its own; no user message is required to keep it going.
+- Chat: a user can also talk to five directly, as it does today.
 
 ## Goals
 
