@@ -1,6 +1,7 @@
 // The API's response and request shapes, shared by the server and the web UI.
 
 export interface Status {
+  backend: string;
   model: string;
   endpoint: string;
   think: boolean;

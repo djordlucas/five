@@ -20,6 +20,7 @@ from .llm import Mlx
 
 
 class Status(BaseModel):
+    backend: str
     model: str
     endpoint: str
     think: bool
@@ -48,12 +49,23 @@ def create_app(cfg: Config, agent: Agent | None = None) -> FastAPI:
     agent = agent or Agent(cfg)
     app = FastAPI(title="five")
 
+    origins = [o.strip() for o in cfg.cors_origins.split(",") if o.strip()]
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[o.strip() for o in cfg.cors_origins.split(",") if o.strip()],
+        allow_origins=origins,
         allow_methods=["GET", "POST"],
         allow_headers=["*"],
     )
+
+    @app.middleware("http")
+    async def refuse_foreign_writes(request: Request, call_next):
+        # A write from another Origin is refused outright (a cross-site form
+        # cannot send JSON, but a script can — CORS alone would not stop it).
+        if request.method != "GET":
+            origin = request.headers.get("origin")
+            if origin and origin not in origins:
+                return JSONResponse(status_code=403, content={"error": {"message": "cross-origin write refused"}})
+        return await call_next(request)
 
     @app.exception_handler(ValueError)
     async def value_error(_: Request, err: ValueError) -> JSONResponse:
@@ -74,6 +86,7 @@ def create_app(cfg: Config, agent: Agent | None = None) -> FastAPI:
     @app.get("/api/v1/status")
     def status() -> Status:
         return Status(
+            backend=cfg.backend,
             model=cfg.model,
             endpoint=cfg.endpoint,
             think=cfg.think,

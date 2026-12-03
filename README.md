@@ -58,14 +58,23 @@ environment only; `.env.example` lists every variable:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `FIVE_MODEL` | `mlx-community/Qwen3.5-4B-MLX-4bit` | the model; must match MLX's `--model` (qwen3.5:4b, 4-bit) |
-| `FIVE_MLX_ENDPOINT` | `http://localhost:8080` (Podman: `host.containers.internal:8080`) | MLX's server. If host port 8080 is taken by something else, run MLX on another port and point this at it |
-| `FIVE_MAX_TOKENS` | `8192` | a reply's token limit (the server's own default is 512) |
+| `FIVE_BACKEND` | `mlx` | `mlx` (local `mlx_lm.server`) or `mistral` (hosted) — one OpenAI-compatible client serves both |
+| `FIVE_MODEL` | `mlx-community/Qwen3.5-4B-MLX-4bit` | for MLX must equal the server's `--model` (it 404s otherwise); Mistral's model name when `FIVE_BACKEND=mistral` |
+| `FIVE_MLX_ENDPOINT` | `http://localhost:8080` (podman: `host.containers.internal:8080`) | MLX's server. If host port 8080 is taken, run MLX on another port and point this at it |
+| `FIVE_MISTRAL_ENDPOINT` | `https://api.mistral.ai/v1` | Mistral's API |
+| `MISTRAL_API_KEY` | — | required for `mistral`; env only, never logged, never passed to tool containers |
+| `FIVE_MAX_TOKENS` | `8192` | a reply's token limit (the servers' own default is 512) |
 | `FIVE_THINK` | `off` | let a thinking model think before replying |
-| `FIVE_WORKSPACE` | current directory (Podman: `/workspace`) | where everything lives, under `.five/` |
-| `FIVE_API_ADDR` | `127.0.0.1:5555` (Podman: `0.0.0.0:5555`) | where the API listens |
-| `FIVE_CORS_ORIGINS` | `*` | origins the API answers cross-origin (the separate UI) |
-| `FIVE_PUBLISH`, `FIVE_UI_PUBLISH` | `127.0.0.1` | Podman: host interface ports 5555 / 5173 are published on (loopback unless changed) |
+| `FIVE_LLM_SLOTS` | `4` | model calls in flight at once (match MLX's `--decode-concurrency`) |
+| `FIVE_TOOL_SLOTS` | `4` | tool calls in parallel per turn |
+| `FIVE_MAX_STEPS` | `12` | model calls per turn |
+| `FIVE_TICK_MS` | `1000` | scheduler tick interval |
+| `FIVE_TOKEN_BUDGET_PER_RUN` | `0` (unlimited) | per-run token budget, enforced by the queue |
+| `FIVE_TOOL_EXECUTOR` | `podman` | `podman` (production) or `local` (dev/test; refused on non-loopback API) |
+| `FIVE_WORKSPACE` | current directory (podman: `/workspace`) | where everything lives, under `.five/` |
+| `FIVE_API_ADDR` | `127.0.0.1:5555` (podman container: `0.0.0.0:5555`) | where the API listens |
+| `FIVE_CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | whitelisted UI origins; never `*` |
+| `FIVE_PUBLISH`, `FIVE_UI_PUBLISH` | `127.0.0.1` | podman: host interface ports 5555 / 5173 publish on (loopback unless changed) |
 
 ## API
 
