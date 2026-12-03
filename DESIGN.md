@@ -4,6 +4,16 @@ Design for the experiment being run alongside the base refactor of the app to
 Python (the simple AI chat app). Requirements are listed below; the remaining
 sections are still to be designed.
 
+## Design elements (detailed)
+
+- [Agent loop](design/agent-loop.md) — ReAct turn lifecycle, guards, parallel tool dispatch, hooks
+- [Event journal and state](design/journal-and-state.md) — SQLite schema, event kinds, checkpoint vs journal
+- [Context management](design/context.md) — token calibration, waterfall builder, compaction, spill
+- [LLM backends and queue](design/backends-and-queue.md) — MLX + Mistral, N-slot queue, retries, sampling
+- [Tools and self-modification](design/tools-and-self-modification.md) — hot-loaded tools, trial, approval, podman isolation
+- [Scheduler tick](design/scheduler-tick.md) — the heartbeat, processes/goals/jobs, idle/paused
+- [API and UI](design/api-and-ui.md) — endpoints, SSE events, the separate UI
+
 ## Context
 
 - The app is being refactored from Node/TypeScript to Python in a separate PR.
