@@ -29,6 +29,14 @@ sections are still to be designed.
     Whatever is not done is monitored: its state, progress and last output are
     readable by the model through tools (`job_check`, `process_list`) and by
     the UI through status/events.
+  - **Idle is a first-class state.** A tick with nothing due (no process
+    running, no message waiting, no goal pursuing) does nothing and sleeps —
+    no model call, no journal spam; status says `idle`. A `pursue` process
+    whose turns are read-only backs off (5 min → up to 6 h, nine's rule), so
+    autonomy doesn't spin the model when there is nothing new. Separately,
+    `paused` stops the tick from *starting* work while the chat keeps
+    answering (old five's pause semantics); `idle` is the tick's own
+    observation that there is currently nothing to do.
 - Self-modification: five can write its own tools, data, memories, knowledge, databases and processes.
   - Processes are the background work mechanism, akin to sub-agents. A process can be ephemeral, continuous, scheduled or reactive.
 - Events: all events are persisted and readable by the model through tooling.
