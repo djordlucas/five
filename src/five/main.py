@@ -16,7 +16,8 @@ from pydantic import BaseModel, Field
 
 from .agent import Agent, MAX_MESSAGE_CHARS
 from .config import Config, load_config
-from .llm import Mlx
+from .llm import Llm
+from .queue import BudgetExceeded, CallQueue
 
 
 class Status(BaseModel):
@@ -45,8 +46,9 @@ class SayIn(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
 
 
-def create_app(cfg: Config, agent: Agent | None = None) -> FastAPI:
-    agent = agent or Agent(cfg)
+def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None = None) -> FastAPI:
+    queue = queue or CallQueue(cfg.llm_slots, cfg.token_budget_per_run)
+    agent = agent or Agent(cfg, Llm(cfg), queue)
     app = FastAPI(title="five")
 
     origins = [o.strip() for o in cfg.cors_origins.split(",") if o.strip()]
@@ -69,6 +71,10 @@ def create_app(cfg: Config, agent: Agent | None = None) -> FastAPI:
 
     @app.exception_handler(ValueError)
     async def value_error(_: Request, err: ValueError) -> JSONResponse:
+        return JSONResponse(status_code=400, content={"error": {"message": str(err)}})
+
+    @app.exception_handler(BudgetExceeded)
+    async def budget_exceeded(_: Request, err: BudgetExceeded) -> JSONResponse:
         return JSONResponse(status_code=400, content={"error": {"message": str(err)}})
 
     # APIConnectionError and friends are APIError subclasses: one handler covers them.
@@ -112,7 +118,7 @@ def create_app(cfg: Config, agent: Agent | None = None) -> FastAPI:
 
 
 cfg = load_config()
-app = create_app(cfg, Agent(cfg, Mlx(cfg)))
+app = create_app(cfg)
 
 
 if __name__ == "__main__":

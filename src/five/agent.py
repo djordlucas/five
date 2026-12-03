@@ -7,7 +7,8 @@ import threading
 from datetime import datetime, timezone
 
 from .config import Config
-from .llm import Completion, Message, Mlx
+from .llm import Completion, Llm, Message
+from .queue import CallQueue
 
 SYSTEM = (
     "You are Five, an agent in a workspace on someone's machine. "
@@ -55,10 +56,11 @@ class ChatMessage:
 class Agent:
     """The single agent: appends to the conversation and calls the model."""
 
-    def __init__(self, cfg: Config, mlx: Mlx | None = None, system: str = SYSTEM) -> None:
+    def __init__(self, cfg: Config, llm: Llm | None = None, queue: CallQueue | None = None, system: str = SYSTEM) -> None:
         self.cfg = cfg
         self.system = system
-        self.mlx = mlx or Mlx(cfg)
+        self.llm = llm or Llm(cfg)
+        self.queue = queue
         cfg.home.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(cfg.db, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
@@ -102,7 +104,7 @@ class Agent:
                 *(Message(role=m.role, content=m.content) for m in self.history()),
             ]
         try:
-            reply = self.mlx.complete(messages)
+            reply = self.llm.complete(messages)
         except Exception:
             # The model did not answer: the message is not part of the conversation.
             with self._write:
@@ -112,13 +114,42 @@ class Agent:
         return self._save_reply(reply)
 
     async def say_async(self, text: str) -> ChatMessage:
-        """One turn, serialized: the API marks five busy while it runs."""
+        """One turn, serialized, through the call queue (chat first):
+        the API marks five busy while it runs."""
         async with self._turn:
             self.busy = True
             try:
-                return await asyncio.to_thread(self.say, text)
+                text = text.strip()
+                if not text:
+                    raise ValueError("text must be a non-empty string")
+                if len(text) > MAX_MESSAGE_CHARS:
+                    raise ValueError(f"a message is at most {MAX_MESSAGE_CHARS} characters")
+                with self._write:
+                    cur = self._db.execute(
+                        "INSERT INTO messages (at, role, content) VALUES (?, 'user', ?)", (utcnow(), text)
+                    )
+                    self._db.commit()
+                    messages = [
+                        Message(role="system", content=self.system),
+                        *(Message(role=m.role, content=m.content) for m in self.history()),
+                    ]
+                try:
+                    if self.queue is not None:
+                        reply = await self.queue.submit(
+                            "chat", lambda: asyncio.to_thread(self.llm.complete, messages)
+                        )
+                    else:
+                        reply = self.llm.complete(messages)
+                except Exception:
+                    # The model did not answer: the message is not part of the conversation.
+                    with self._write:
+                        self._db.execute("DELETE FROM messages WHERE id = ?", (cur.lastrowid,))
+                        self._db.commit()
+                    raise
+                return self._save_reply(reply)
             finally:
                 self.busy = False
+
 
     def _save_reply(self, reply: Completion) -> ChatMessage:
         with self._write:
