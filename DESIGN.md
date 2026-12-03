@@ -29,30 +29,80 @@ sections are still to be designed.
 
 ## Goals
 
-_TBD_
+Get real, unattended work out of a 4B model on a laptop, and learn what makes
+that work. Concretely: five runs on its own against a standing goal (a news
+desk that never closes), and every claim it produces is checked by code, not
+by the model. Success is measured in verified output per run, not in chat
+quality.
 
 ## Non-goals
 
-_TBD_
+- A multi-user product, sign-in, or any safety boundary beyond "keep it on
+  loopback unless published deliberately".
+- Beating large models at judgment. The model is used only where judgment is
+  needed; fetching, parsing, filing and checking are code.
+- Long-context reasoning. One big agent with a long context drifts, repeats
+  itself and forgets; that is the failure mode this design avoids.
+- Shipping a specific news product. The news desk is the vehicle, not the
+  deliverable.
 
 ## Hypotheses
 
-_TBD_
+1. **Small contexts beat long ones for a 4B model.** Every agent starts from
+   a fresh, small context that only grows by appending; what lasts goes to
+   the workspace, not the context. (Supported by the old five: budgeted
+   contexts kept facts the long-context runs lost.)
+2. **Code around the model does most of the work.** A fact is kept only if
+   its sentence is on a page the agent read, with every number in it. The
+   model proposes; code disposes.
+3. **Autonomy comes from the loop, not the model.** A scheduler in code
+   decides what runs next, so nothing depends on a small model remembering to
+   keep going.
+4. **Queued, bounded model calls keep the system responsive.** At most N
+   calls in flight (matching the server's concurrency), the rest queued —
+   chat first — so a burst of work never blocks the person.
 
 ## Variables
 
-- Independent: _TBD_
-- Dependent: _TBD_
-- Controlled: _TBD_
+- Independent: what code does around the model (verification strictness,
+  context budget per agent, scheduler policy, tool set), and the model
+  (4B vs 9B, Ollama vs MLX).
+- Dependent: verified facts kept per 30-minute run, stories produced,
+  tasks completed without failing, self-corrections caught by code.
+- Controlled: the goal (news desk), the feeds and their cadence, the run
+  length (30 minutes), the hardware (16 GB M4), the model quant (4-bit),
+  the starting state (clean workspace, seed workers, first goal).
 
 ## Metrics
 
-_TBD_
+- **Primary:** facts that passed the checks per 30-minute run, and the
+  share of research runs that kept at least one (old five's best: 78 facts
+  in 13 stories).
+- **Secondary:** tasks done vs failed, model calls per fact, wall-clock per
+  run, restarts recovered without losing a task.
+- **Guardrail:** zero unverified facts shipped; a run that ships none is a
+  failed run, whatever else it did.
 
 ## Protocol
 
-_TBD_
+Each test runs five from a clean start for 30 minutes on the news-desk goal,
+then counts the facts that passed the checks. Repeat across the independent
+variables; compare against the old TypeScript five's runs (docs/runs.png).
+Nothing in the test harness calls a model directly; the model is only ever
+called by five itself.
 
 ## Risks and open questions
 
-_TBD_
+- **16 GB holds one small model with room, not two.** A 9B planner beside
+  4B workers did not fit (old five, tests 9–10). Open: is a separate lead
+  model worth its own server, or is one model with a code scheduler enough?
+- **Small models loop and repeat.** Mitigated by small contexts, step
+  budgets and reminders two steps before the last; needs re-measuring in the
+  new architecture.
+- **Self-modification is sharp.** Five can write its own tools and processes;
+  the trial-on-a-copy mechanism (a change is tried in a copy of the workspace
+  before it is saved) is what makes that safe. Open: how much self-modification
+  the Python base should allow in v1.
+- **MLX cannot constrain output to a JSON schema**, and greedy sampling
+  loops; sampling parameters and prompt-side schemas carry that load (old
+  five, tests 13–14). Open: how much of that belongs in code vs prompts.
