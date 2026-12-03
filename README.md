@@ -28,6 +28,8 @@ Apple silicon; five talks to it through the `openai` package, since MLX speaks
 the OpenAI chat completions API. The web UI is kept from before (Preact +
 Vite) but is served separately from the API.
 
+![five's architecture: the browser talks to the UI (Vite, :5173), which proxies /api to five (FastAPI, :5555) in a rootless podman VM; five calls MLX on the host or the Mistral API, runs tools in isolated containers, and keeps its journal and chat in the workspace volume](docs/architecture.svg)
+
 ## How it works
 
 | Part | What it does |
