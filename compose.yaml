@@ -1,12 +1,12 @@
 # Development and local runs.
 #
-#   docker compose up -d          five (the API) and the web UI, in the background
-#   docker compose run --rm dev   shell in the toolchain, repo at /app
+#   podman-compose up -d          five (the API) and the web UI, in the background
+#   podman-compose run --rm dev   shell in the toolchain, repo at /app
 #
 # The web UI is served separately from five: the `ui` service runs Vite on
 # :5173 and proxies /api to the `five` service. All of five's data lives in
 # ./workspace, mounted at /workspace. MLX's server runs on the host, at
-# http://host.docker.internal:8080 (`make mlx`). Both read .env when it exists.
+# http://host.containers.internal:8080 (`make mlx`). Both read .env when it exists.
 
 services:
   five:
@@ -19,9 +19,6 @@ services:
     env_file:
       - path: .env
         required: false
-    # Linux needs the mapping for host.docker.internal.
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     ports:
       # Every interface, for remote access. There is no sign-in: whoever reaches
       # this port can chat with five. FIVE_PUBLISH=127.0.0.1 keeps it local.
@@ -58,9 +55,7 @@ services:
       - path: .env
         required: false
     environment:
-      FIVE_MLX_ENDPOINT: http://host.docker.internal:8080
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      FIVE_MLX_ENDPOINT: http://host.containers.internal:8080
     stdin_open: true
     tty: true
     profiles: ["dev"]

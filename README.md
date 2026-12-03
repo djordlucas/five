@@ -36,34 +36,34 @@ Vite) but is served separately from the API.
 | The model | `src/five/llm.py`: the `openai` client pointed at MLX's server. Sampling as before: temperature 1.0, top_p 0.95, top_k 20, presence penalty 1.5 (MLX samples greedily unless told); thinking models via `chat_template_kwargs`. The `model` sent must match the server's `--model` — MLX refuses any other with a 404. |
 | The API | `src/five/main.py`: FastAPI, JSON. `GET /api/v1/status`, `GET`/`POST /api/v1/chat`, `POST /api/v1/reset`. Errors are `{"error": {"message": …}}` (`400` bad input, `502` model down). It serves no static files; CORS is open to `FIVE_CORS_ORIGINS` for the separate UI. |
 | The UI | `web/`: Preact + Vite, kept from the old five — the shell, theme, markdown and chat styles — reduced to one Chat page: the conversation as bubbles, markdown replies, a composer (Enter sends), Reset. Served by its own process, proxying `/api` to five. |
-| Docker | `Dockerfile` on `ghcr.io/astral-sh/uv:python3.14-bookworm-slim` (Python 3.14 + uv), `dev` and `runtime` targets, unprivileged user, workspace volume. `compose.yaml` runs two services: `five` (the API) and `ui` (Vite). |
+| Podman | `Containerfile` on `ghcr.io/astral-sh/uv:python3.14-bookworm-slim` (Python 3.14 + uv), `dev` and `runtime` targets, unprivileged user, workspace volume. `compose.yaml` (run with `podman-compose`) runs two services: `five` (the API) and `ui` (Vite). |
 
 ## Running
 
 ```sh
 make mlx        # MLX's server for the model, on :8080 (MLX_MODEL)
-make up         # docker compose: API on :5555, UI on :5173
+make up         # podman-compose: API on :5555, UI on :5173
 ```
 
 | How | Commands | UI |
 |---|---|---|
-| Docker | `make up` · `make logs` · `make down` | `http://<host>:5173` (API on `:5555`) |
+| Podman (rootless, `podman machine` on macOS; `brew install podman-compose`) | `make up` · `make logs` · `make down` | `http://<host>:5173` (API on `:5555`) |
 | Host, uv with Python ≥ 3.14 | `uv sync && make start-host` and `make ui-host` | `http://127.0.0.1:5173` (API on `:5555`) |
 | Tests | `make ci-host` (or `make ci` in the dev container): pytest + the UI's typecheck | — |
 
-Under Docker all of five's data lives in `./workspace`. Configuration is
+Under podman all of five's data lives in `./workspace`. Configuration is
 environment only; `.env.example` lists every variable:
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `FIVE_MODEL` | `mlx-community/Qwen3.5-4B-MLX-4bit` | the model; must match MLX's `--model` (qwen3.5:4b, 4-bit) |
-| `FIVE_MLX_ENDPOINT` | `http://localhost:8080` (Docker: `host.docker.internal:8080`) | MLX's server. If host port 8080 is taken by something else, run MLX on another port and point this at it |
+| `FIVE_MLX_ENDPOINT` | `http://localhost:8080` (Podman: `host.containers.internal:8080`) | MLX's server. If host port 8080 is taken by something else, run MLX on another port and point this at it |
 | `FIVE_MAX_TOKENS` | `8192` | a reply's token limit (the server's own default is 512) |
 | `FIVE_THINK` | `off` | let a thinking model think before replying |
-| `FIVE_WORKSPACE` | current directory (Docker: `/workspace`) | where everything lives, under `.five/` |
-| `FIVE_API_ADDR` | `127.0.0.1:5555` (Docker: `0.0.0.0:5555`) | where the API listens |
+| `FIVE_WORKSPACE` | current directory (Podman: `/workspace`) | where everything lives, under `.five/` |
+| `FIVE_API_ADDR` | `127.0.0.1:5555` (Podman: `0.0.0.0:5555`) | where the API listens |
 | `FIVE_CORS_ORIGINS` | `*` | origins the API answers cross-origin (the separate UI) |
-| `FIVE_PUBLISH`, `FIVE_UI_PUBLISH` | `0.0.0.0` | Docker: host interfaces ports 5555 / 5173 are published on |
+| `FIVE_PUBLISH`, `FIVE_UI_PUBLISH` | `0.0.0.0` | Podman: host interfaces ports 5555 / 5173 are published on |
 
 ## API
 
@@ -86,12 +86,12 @@ JSON over HTTP; writes need `content-type: application/json`.
 | `src/five/main.py` | the FastAPI app |
 | `web/` | the web UI (Preact + Vite), served separately |
 | `test/` | pytest, with the model stubbed — nothing calls a real model |
-| `Dockerfile`, `compose.yaml`, `Makefile` | the container setup and the everyday commands |
+| `Containerfile`, `compose.yaml`, `Makefile` | the container setup and the everyday commands |
 | `docs/` | the logo |
 
 ## Limits
 
-- **No sign-in.** Docker publishes the ports on every interface: anyone who
+- **No sign-in.** Podman publishes the ports on every interface: anyone who
   reaches them can chat with five. `FIVE_PUBLISH=127.0.0.1` keeps it local.
 - **One conversation, no streaming yet.** The UI waits for the whole reply;
   `busy` says five is answering.

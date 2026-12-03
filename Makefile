@@ -2,7 +2,7 @@
 # not depend on the machine. The *-host targets run the same thing on the host's
 # uv / Node for a quicker inner loop.
 
-COMPOSE := docker compose
+COMPOSE := podman-compose
 DEV     := $(COMPOSE) run --rm dev
 # MLX's server (mlx_lm.server), on the host: Apple silicon only.
 MLX            := uvx --python 3.14 --from mlx-lm mlx_lm.server --host 0.0.0.0 --decode-concurrency 4 --prompt-concurrency 4
