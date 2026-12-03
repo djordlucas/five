@@ -17,6 +17,7 @@ sections are still to be designed.
 - Internals: capable of concurrency and parallelism in its internal processes.
 - Storage: a workspace (a dedicated filesystem directory) holds its data, either as files or within one or more SQLite databases.
 - LLM calls: asynchronous by nature and queued when N max in-flight requests are already running, to keep the system responsive and leave room for concurrency, parallelism and future needs.
+- LLM backends: local MLX (`mlx_lm.server` on Apple silicon) **or Mistral's hosted API** (`api.mistral.ai`) — both speak the OpenAI chat completions API, so one client serves both; the backend is chosen by configuration (endpoint + key), not code. The API key comes from the environment only and is never logged.
 - Tools: supports tool calls from the model, with tools hot-addable at runtime.
 - Self-modification: five can write its own tools, data, memories, knowledge, databases and processes.
   - Processes are the background work mechanism, akin to sub-agents. A process can be ephemeral, continuous, scheduled or reactive.
@@ -65,8 +66,9 @@ quality.
 ## Variables
 
 - Independent: what code does around the model (verification strictness,
-  context budget per agent, scheduler policy, tool set), and the model
-  (4B vs 9B, Ollama vs MLX).
+  context budget per agent, scheduler policy, tool set), the model (4B vs
+  9B), and the backend (local MLX vs Mistral's hosted API — same model
+  family served either way, so provider effects are isolated).
 - Dependent: verified facts kept per 30-minute run, stories produced,
   tasks completed without failing, self-corrections caught by code.
 - Controlled: the goal (news desk), the feeds and their cadence, the run
@@ -105,4 +107,11 @@ called by five itself.
   the Python base should allow in v1.
 - **MLX cannot constrain output to a JSON schema**, and greedy sampling
   loops; sampling parameters and prompt-side schemas carry that load (old
-  five, tests 13–14). Open: how much of that belongs in code vs prompts.
+  five, tests 13–14). Mistral's API does support response formats, which
+  changes the trade-off per backend. Open: how much of that belongs in code
+  vs prompts, per backend.
+- **Hosted API costs money and has rate limits.** Mistral calls are billed
+  per token and throttled; the queue (N in flight) must respect the
+  provider's limits, and runs in the protocol should keep a token budget.
+  Open: per-run token budget, and whether Mistral runs are for comparison
+  only or for production runs too.
