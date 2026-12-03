@@ -8,6 +8,27 @@ export interface Status {
   workspace: string;
   /** Five is answering a message. */
   busy: boolean;
+  /** "running" while a turn is in flight, else "idle" (paused later). */
+  state: string;
+  /** The last journal event's seq. */
+  lastSeq: number;
+}
+
+/** One journal event, as /api/v1/events serves it. */
+export interface JournalEvent {
+  seq: number;
+  agent: string;
+  turn: number;
+  span: string;
+  parentSpan: string | null;
+  type: string;
+  at: string;
+  [key: string]: unknown;
+}
+
+export interface EventsPage {
+  events: JournalEvent[];
+  last: number;
 }
 
 /** One message of the conversation with five. */
