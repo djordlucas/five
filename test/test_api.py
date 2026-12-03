@@ -7,10 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 from openai import APIConnectionError
 
-from five.agent import Agent
+from five.agent.chat import Agent
 from five.config import Config
-from five.llm import Completion, Llm, Message
-from five.main import create_app
+from five.llm.client import Completion, Llm, Message
+from five.api.app import create_app
 
 
 class StubLlm(Llm):

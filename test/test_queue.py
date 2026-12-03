@@ -5,8 +5,8 @@ import asyncio
 import httpx
 from openai import RateLimitError
 
-from five.llm import Completion
-from five.queue import RATE_LIMIT_WAITS_S, BudgetExceeded, CallQueue
+from five.llm.client import Completion
+from five.llm.queue import RATE_LIMIT_WAITS_S, BudgetExceeded, CallQueue
 
 
 def ok(tokens: int = 10) -> Completion:
@@ -54,7 +54,7 @@ def test_429_retried_then_succeeds() -> None:
             return ok()
 
         # Patch the wait schedule to keep the test fast.
-        import five.queue as qmod
+        import five.llm.queue as qmod
 
         orig = qmod.RATE_LIMIT_WAITS_S
         qmod.RATE_LIMIT_WAITS_S = (0.01, 0.01, 0.01, 0.01)
@@ -74,7 +74,7 @@ def test_429_gives_up_after_schedule() -> None:
         async def call() -> Completion:
             raise rate_limited_once([])
 
-        import five.queue as qmod
+        import five.llm.queue as qmod
 
         orig = qmod.RATE_LIMIT_WAITS_S
         qmod.RATE_LIMIT_WAITS_S = (0.01, 0.01)

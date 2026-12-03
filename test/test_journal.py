@@ -2,7 +2,7 @@
 
 import sqlite3
 
-from five.journal import SCRUB_KEEP_TURNS, Journal
+from five.state.journal import SCRUB_KEEP_TURNS, Journal
 
 
 def make(tmp_path) -> Journal:

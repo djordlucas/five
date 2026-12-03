@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 
 from openai import OpenAI
 
-from .config import Config
+from ..config import Config
 
 # Sampling of an ordinary reply.
 SAMPLING = {"temperature": 1.0, "top_p": 0.95, "presence_penalty": 1.5}
