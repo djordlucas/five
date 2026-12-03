@@ -1,8 +1,7 @@
 # Experiment Design
 
-Design for the experiment being run alongside the base refactor of the app to
-Python (the simple AI chat app). Requirements are listed below; the remaining
-sections are still to be designed.
+Design for the experiment: five, a single-agent LLM system in Python. The
+requirements are below; the sections after them are the design.
 
 ## Design elements (detailed)
 
@@ -16,9 +15,9 @@ sections are still to be designed.
 
 ## Context
 
-- The app is being refactored from Node/TypeScript to Python in a separate PR.
-- This document captures the experiment design so it can be reviewed and
-  refined independently of the refactor.
+- Five is being rebuilt from Node/TypeScript to Python; the base (single agent,
+  chat, FastAPI, podman) is merged. This document is the experiment design on
+  top of that base.
 
 ## Requirements
 
@@ -59,10 +58,14 @@ sections are still to be designed.
 ## Goals
 
 Get real, unattended work out of a 4B model on a laptop, and learn what makes
-that work. Concretely: five runs on its own against a standing goal (a news
-desk that never closes), and every claim it produces is checked by code, not
-by the model. Success is measured in verified output per run, not in chat
-quality.
+that work. Concretely: five runs on its own against a standing goal, and every
+claim it produces is checked by code, not by the model. Success is measured in
+verified output per run, not in chat quality.
+
+**The news desk is the test use case, not a component.** It is the standing
+goal the protocol runs against because it needs fetching, judgment and
+verifiable facts; any other standing goal with checkable output works just as
+well. Nothing in the architecture depends on it.
 
 ## Non-goals
 
@@ -72,8 +75,8 @@ quality.
   needed; fetching, parsing, filing and checking are code.
 - Long-context reasoning. One big agent with a long context drifts, repeats
   itself and forgets; that is the failure mode this design avoids.
-- Shipping a specific news product. The news desk is the vehicle, not the
-  deliverable.
+- Shipping a specific news product. The news desk is only the test use case
+  (see Goals); it is not a required component.
 
 ## Hypotheses
 
@@ -99,25 +102,26 @@ quality.
   family served either way, so provider effects are isolated).
 - Dependent: verified facts kept per 30-minute run, stories produced,
   tasks completed without failing, self-corrections caught by code.
-- Controlled: the goal (news desk), the feeds and their cadence, the run
-  length (30 minutes), the hardware (16 GB M4), the model quant (4-bit),
-  the starting state (clean workspace, seed workers, first goal).
+- Controlled: the test use case (news desk by default) and its feeds'
+  cadence, the run length (30 minutes), the hardware (16 GB M4), the model
+  quant (4-bit), the starting state (clean workspace, first goal).
 
 ## Metrics
 
-- **Primary:** facts that passed the checks per 30-minute run, and the
-  share of research runs that kept at least one (old five's best: 78 facts
-  in 13 stories).
-- **Secondary:** tasks done vs failed, model calls per fact, wall-clock per
-  run, restarts recovered without losing a task.
+- **Primary:** verified outputs per 30-minute run — in the news-desk test
+  case, facts that passed the checks, and the share of research runs that
+  kept at least one (old five's best: 78 facts in 13 stories).
+- **Secondary:** jobs done vs failed, model calls per verified output,
+  wall-clock per run, restarts recovered without losing a job.
 - **Guardrail:** zero unverified facts shipped; a run that ships none is a
   failed run, whatever else it did.
 
 ## Protocol
 
-Each test runs five from a clean start for 30 minutes on the news-desk goal,
-then counts the facts that passed the checks. Repeat across the independent
-variables; compare against the old TypeScript five's recorded runs.
+Each test runs five from a clean start for 30 minutes on the test use case
+(news-desk goal by default), then counts the verified outputs (facts that
+passed the checks). Repeat across the independent variables; compare against
+the old TypeScript five's recorded runs.
 Nothing in the test harness calls a model directly; the model is only ever
 called by five itself.
 
@@ -191,8 +195,8 @@ self-model keys**.
 - **Caps.** Max tool count (20), max source size, per-call timeout, and the
   spill cap on outputs all apply to self-written tools exactly as to built-ins.
 - **Not borrowed from nine:** plugin processes, MCP servers, capability
-  grants, and the tool VM — five runs generated code as plain in-process
-  Python under the trial/approval rules above.
+  grants, and the tool VM — five runs generated code only through the
+  isolated Executor above, never in-process.
 
 ## Risks and open questions
 
