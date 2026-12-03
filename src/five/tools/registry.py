@@ -1,0 +1,118 @@
+"""The tool registry: built-ins plus hot-loaded workspace tools.
+
+A workspace tool is a directory `<workspace>/.five/tools/<name>/` with a
+`tool.py` entrypoint (reads JSON args on stdin, result on stdout) and a
+`manifest.json` ({name, description, parameters, language, ...}). The
+registry loads them at startup; self-modification (step 6) adds them at
+runtime through the same path.
+"""
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import httpx
+
+from ..llm.client import ToolSpec
+
+# Refuse paths that escape the workspace.
+def safe_workspace_path(workspace: Path, rel: str) -> Path:
+    p = (workspace / rel).resolve()
+    if p != workspace and workspace not in p.parents:
+        raise ValueError(f"path escapes the workspace: {rel!r}")
+    return p
+
+
+@dataclass
+class Tool:
+    spec: ToolSpec
+    run_impl: object  # callable(args: dict, workspace: Path) -> str, or tool dir for executor tools
+    is_file_tool: bool = False
+    dir: Path | None = None
+
+
+def _builtin_list_files(args: dict, workspace: Path) -> str:
+    rel = args.get("path", "")
+    p = safe_workspace_path(workspace, rel) if rel else workspace
+    if not p.is_dir():
+        raise ValueError(f"not a directory: {rel!r}")
+    out = []
+    for child in sorted(p.rglob("*")):
+        if ".five" in child.relative_to(workspace).parts:
+            continue
+        out.append(("d " if child.is_dir() else "f ") + str(child.relative_to(workspace)))
+    return "\n".join(out[:500]) or "(empty)"
+
+
+def _builtin_read_file(args: dict, workspace: Path) -> str:
+    rel = args.get("path", "")
+    if not rel:
+        raise ValueError("path is required")
+    p = safe_workspace_path(workspace, rel)
+    if not p.is_file():
+        raise ValueError(f"no such file: {rel!r}")
+    data = p.read_bytes()
+    text = data.decode(errors="replace")
+    limit = int(args.get("limit", 2000))
+    lines = text.splitlines()
+    return "\n".join(lines[:limit]) + (f"\n… ({len(lines) - limit} more lines)" if len(lines) > limit else "")
+
+
+async def _builtin_fetch_url(args: dict, workspace: Path) -> str:
+    url = args.get("url", "")
+    if not url.startswith(("http://", "https://")):
+        raise ValueError("url must be http(s)")
+    async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+        res = await client.get(url, headers={"user-agent": "five/0.1"})
+        res.raise_for_status()
+        return res.text[:20000]
+
+
+BUILTINS: dict[str, tuple[ToolSpec, object]] = {
+    "list_files": (
+        ToolSpec("list_files", "List workspace files under a path (dotfiles and .five are hidden).",
+                 {"type": "object", "properties": {"path": {"type": "string"}}, "required": []}),
+        _builtin_list_files,
+    ),
+    "read_file": (
+        ToolSpec("read_file", "Read a workspace file (text), optionally the first `limit` lines.",
+                 {"type": "object", "properties": {"path": {"type": "string"}, "limit": {"type": "integer"}},
+                  "required": ["path"]}),
+        _builtin_read_file,
+    ),
+    "fetch_url": (
+        ToolSpec("fetch_url", "Fetch a http(s) URL as text (host-side; tool containers have no network).",
+                 {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}),
+        _builtin_fetch_url,
+    ),
+}
+
+
+@dataclass
+class ToolRegistry:
+    workspace: Path
+    tools: dict[str, Tool] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        for name, (spec, impl) in BUILTINS.items():
+            self.tools[name] = Tool(spec=spec, run_impl=impl)
+        self.reload_workspace_tools()
+
+    def reload_workspace_tools(self) -> None:
+        """Hot-load `<workspace>/.five/tools/*/manifest.json`."""
+        root = self.workspace / ".five" / "tools"
+        for d in sorted(root.glob("*/")) if root.is_dir() else []:
+            manifest = d / "manifest.json"
+            if not manifest.is_file():
+                continue
+            m = json.loads(manifest.read_text())
+            self.tools[m["name"]] = Tool(
+                spec=ToolSpec(m["name"], m.get("description", ""), m.get("parameters", {"type": "object"})),
+                run_impl=None, is_file_tool=True, dir=d,
+            )
+
+    def specs(self) -> list[ToolSpec]:
+        return [t.spec for t in self.tools.values()]
+
+    def get(self, name: str) -> Tool | None:
+        return self.tools.get(name)

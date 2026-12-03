@@ -19,6 +19,9 @@ from ..config import Config, load_config
 from ..state.journal import Journal
 from ..llm.client import Llm
 from ..llm.queue import BudgetExceeded, CallQueue
+from ..agent.loop import AgentLoop
+from ..tools.dispatch import Dispatcher
+from ..tools.registry import ToolRegistry
 
 
 class Status(BaseModel):
@@ -53,10 +56,16 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
     queue = queue or CallQueue(cfg.llm_slots, cfg.token_budget_per_run)
     import sqlite3
 
+    cfg.home.mkdir(parents=True, exist_ok=True)
     journal = Journal(sqlite3.connect(cfg.db, check_same_thread=False))
     if agent is not None and agent.journal is None:
         agent.journal = journal
-    agent = agent or Agent(cfg, Llm(cfg), queue, journal)
+    if agent is None:
+        llm = Llm(cfg)
+        registry = ToolRegistry(cfg.workspace)
+        dispatcher = Dispatcher(registry, cfg.workspace, cfg.tool_slots)
+        loop = AgentLoop(llm, queue, dispatcher, journal, max_steps=cfg.max_steps)
+        agent = Agent(cfg, llm, queue, journal, loop)
     app = FastAPI(title="five")
 
     origins = [o.strip() for o in cfg.cors_origins.split(",") if o.strip()]

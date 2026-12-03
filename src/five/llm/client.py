@@ -28,16 +28,33 @@ CALL_TIMEOUT_S = 900.0
 
 
 @dataclass
+class ToolCall:
+    id: str
+    name: str
+    arguments: str  # JSON text
+
+
+@dataclass
 class Message:
-    role: str  # "system" | "user" | "assistant"
+    role: str  # "system" | "user" | "assistant" | "tool"
     content: str
     thinking: str | None = None
+    tool_calls: list[ToolCall] | None = None
+    tool_call_id: str | None = None  # for role="tool"
+
+
+@dataclass
+class ToolSpec:
+    name: str
+    description: str
+    parameters: dict
 
 
 @dataclass
 class Completion:
     content: str
     thinking: str | None = None
+    tool_calls: list[ToolCall] = field(default_factory=list)
     prompt_tokens: int = 0
     completion_tokens: int = 0
     duration_ms: int = field(default=0)
@@ -58,11 +75,15 @@ class Llm:
             timeout=CALL_TIMEOUT_S,
         )
 
-    def complete(self, messages: list[Message], max_tokens: int | None = None) -> Completion:
+    def complete(self, messages: list[Message], max_tokens: int | None = None,
+                 tools: list[ToolSpec] | None = None) -> Completion:
         started = time.perf_counter()
         res = self.client.chat.completions.create(
             model=self.model,
-            messages=[{"role": m.role, "content": m.content} for m in messages],
+            messages=[self._to_api(m) for m in messages],
+            **({"tools": [{"type": "function", "function": {"name": t.name, "description": t.description,
+                                                              "parameters": t.parameters}} for t in tools]}
+               if tools else {}),
             max_tokens=max_tokens or self.max_tokens,
             **SAMPLING,
             # Not part of the OpenAI schema: MLX reads these from the raw body.
@@ -70,11 +91,29 @@ class Llm:
         )
         msg = res.choices[0].message
         thinking = getattr(msg, "reasoning", None) or getattr(msg, "reasoning_content", None)
+        calls = [
+            ToolCall(id=c.id or f"call_{i}", name=c.function.name, arguments=c.function.arguments or "{}")
+            for i, c in enumerate(msg.tool_calls or [])
+        ]
         usage = res.usage
         return Completion(
             content=msg.content or "",
             thinking=thinking or None,
+            tool_calls=calls,
             prompt_tokens=usage.prompt_tokens if usage else 0,
             completion_tokens=usage.completion_tokens if usage else 0,
             duration_ms=round((time.perf_counter() - started) * 1000),
         )
+
+    @staticmethod
+    def _to_api(m: Message) -> dict:
+        out = {"role": m.role, "content": m.content}
+        if m.tool_calls:
+            out["tool_calls"] = [
+                {"id": c.id, "type": "function",
+                 "function": {"name": c.name, "arguments": c.arguments}}
+                for c in m.tool_calls
+            ]
+        if m.tool_call_id:
+            out["tool_call_id"] = m.tool_call_id
+        return out
