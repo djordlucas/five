@@ -137,12 +137,21 @@ self-model keys**.
   processes. Tool code gets the stdlib and the workspace as cwd; it cannot
   import five's internals.
 - **Trial before save.** `define_tool` writes the candidate to a staging path
-  and runs it once with a `test_input` in a **copy of the workspace**
-  (subprocess, timeout, resource-capped). It is moved into the live tools
-  directory only if the trial succeeds — old five's rule that a change which
-  breaks nothing and writes nothing is refused. A revision is refused while
-  the tool's recent trials all succeeded, so working code isn't rewritten for
-  the sake of it.
+  and runs it once with a `test_input` in a **copy of the workspace**. It is
+  moved into the live tools directory only if the trial succeeds — old five's
+  rule that a change which breaks nothing and writes nothing is refused. A
+  revision is refused while the tool's recent trials all succeeded, so working
+  code isn't rewritten for the sake of it.
+- **Execution is isolated, and pluggable.** Tool code never runs in five's own
+  process: an `Executor` interface (`run(code, args, workspace, timeout) ->
+  result`) has two backends. **Production: rootless podman**, one container
+  per call — `python:3.14-slim` image, workspace mounted, a copy of it for
+  trials, `--network none`, read-only rootfs, dropped caps, memory/CPU limits,
+  and no environment passed, so a self-written tool cannot reach five's
+  secrets (API keys), the host filesystem, or the network. **Dev/test:
+  subprocess**, so tests and the dev container need no podman. The five
+  container reaches podman through the mounted rootless socket. Network-needing
+  work is a host-side built-in (`fetch_url`), not a tool-container capability.
 - **Approval gate.** Activating or replacing tool *code* requires human
   approval through the API (a pending row in SQLite that the UI shows) — nine's
   approval gate, simplified. Writes to data, memories and process definitions
@@ -164,11 +173,12 @@ self-model keys**.
 - **Small models loop and repeat.** Mitigated by small contexts, step
   budgets and reminders two steps before the last; needs re-measuring in the
   new architecture.
-- **Self-modification is sharp** — answered above: trial-on-a-copy plus a
-  human approval gate for code changes, caps, journaled rollback. Residual
-  risk: Python can't be sandboxed in-process, so a malicious tool runs with
-  five's privileges during its trial; the trial subprocess's resource caps
-  and the approval gate are the mitigation, and "no sign-in" stays a limit.
+- **Self-modification is sharp** — answered above: trial-on-a-copy, podman
+  isolation in production, a human approval gate for code changes, caps,
+  journaled rollback. Residual risks: podman on macOS runs a VM (cold-start
+  and IO overhead, and the socket/workspace plumbing into the five container),
+  and the dev subprocess executor is weaker isolation — tests only, never
+  production. "No sign-in" stays a limit.
 - **MLX cannot constrain output to a JSON schema**, and greedy sampling
   loops; sampling parameters and prompt-side schemas carry that load (old
   five, tests 13–14). Mistral's API does support response formats, which
