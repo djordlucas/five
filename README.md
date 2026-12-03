@@ -87,7 +87,7 @@ JSON over HTTP; writes need `content-type: application/json`.
 | `web/` | the web UI (Preact + Vite), served separately |
 | `test/` | pytest, with the model stubbed — nothing calls a real model |
 | `Dockerfile`, `compose.yaml`, `Makefile` | the container setup and the everyday commands |
-| `docs/` | the logo and the old experiment's charts and screenshots |
+| `docs/` | the logo |
 
 ## Limits
 

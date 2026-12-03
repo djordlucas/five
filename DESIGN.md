@@ -89,7 +89,7 @@ quality.
 
 Each test runs five from a clean start for 30 minutes on the news-desk goal,
 then counts the facts that passed the checks. Repeat across the independent
-variables; compare against the old TypeScript five's runs (docs/runs.png).
+variables; compare against the old TypeScript five's recorded runs.
 Nothing in the test harness calls a model directly; the model is only ever
 called by five itself.
 

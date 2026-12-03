@@ -59,8 +59,8 @@ same change.**
 
 The **README is the doc**: conclusion first, every sentence carries a fact,
 headings name their subject, tables for anything with more than one attribute,
-a `## Limits` section last, and no superseded content (the old experiment's
-charts stay in `docs/`, unlinked). `.env.example` lists every variable.
+a `## Limits` section last, and no superseded content. `.env.example` lists
+every variable.
 
 ## Commit discipline
 
