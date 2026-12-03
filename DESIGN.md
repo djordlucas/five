@@ -93,6 +93,35 @@ variables; compare against the old TypeScript five's recorded runs.
 Nothing in the test harness calls a model directly; the model is only ever
 called by five itself.
 
+## What we borrow from nine
+
+Nine (the sibling Go project) already implements most of this design's
+machinery. We analyzed its agent loop (`internal/agent/loop.go` and around)
+and port the mechanisms below to Python — a clean ~500-line port, not a
+code copy, so fixes don't have to travel between the two. Not borrowed:
+the daemon/socket/wire protocol, plugins, MCP, browser automation,
+workflows, roles, sub-agents/board, and the HITL request tables (approvals
+become plain API endpoints).
+
+| Borrowed from nine | Where it lands in five (Python) |
+|---|---|
+| ReAct loop with per-turn scratchpad; turns serialized per conversation | `agent.py`: `AgentLoop.run_turn()` — build messages → model call → dispatch tool calls → observations → loop until no tool calls |
+| Append-only event journal (`session_events` with AUTOINCREMENT seq, spans) | `journal.py`: same table in the workspace SQLite; `after(seq)` feeds the UI live, and the model can read it through tooling |
+| Repeat guard (notice at 3, stop at 5 identical tool+args+result) | `RepeatGuard` keyed on canonical JSON of name+args+observation |
+| Tool retry (3 attempts) as instructive observations, never turn-fatal | `dispatch_with_retry`; **add jittered backoff — nine has none** |
+| 429 retry with fixed waits [5,15,30,60]s, `Retry-After` capped at 2 min | in the LLM client wrapper |
+| Empty-answer redraw (≤2), fallback answer not appended to history | in the loop |
+| Output cap (~2048 tokens) + spill to file with head/tail preview banner | `cap_or_spill()`; one `read_file` routing the `spill/` prefix |
+| Context waterfall (system → tools → self-model → history → scratchpad) with trim-from-front, token calibration, 90% warning latch | `context.py` `Builder`; estimate `ceil(bytes*100/345)`, calibrate upward from provider-reported tokens |
+| Compaction at ≥75% of window (chunked self-summarization into the system prompt); overflow → compact once and resend once | `maybe_compact()` in the loop |
+| Self-model block rebuilt each turn from live state, capped ~600 tokens | `selfmodel.py` |
+| Hooks (OnToolStart/End, OnChunk, OnContextUpdate) | a `Hooks` dataclass per turn, pushed to the UI over SSE |
+| Checkpoint (history + summary) persisted per turn | JSON columns on the conversation row in the workspace SQLite |
+| Goals / processes / queued messages, scaled down | `goals`, `processes`, `queued_messages` tables; one in-process `asyncio` scheduler, no sweeper daemons |
+
+Two things nine lacks that five adds: **exponential backoff on tool retries**
+and a **max-steps cap per turn**.
+
 ## Risks and open questions
 
 - **16 GB holds one small model with room, not two.** A 9B planner beside
