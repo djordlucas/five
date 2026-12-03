@@ -82,8 +82,9 @@ JSON over HTTP; writes need `content-type: application/json`.
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/api/v1/status` | `{model, endpoint, think, workspace, busy}` |
+| GET | `/api/v1/status` | `{backend, model, endpoint, think, workspace, busy, state, lastSeq}` |
 | GET | `/api/v1/chat` | the conversation: `{messages: [{id, at, role, content, thinking?, durationMs?}]}` |
+| GET | `/api/v1/events?after=<seq>&limit=` | the journal since seq: `{events: [...], last}` — `turn_start`/`llm_response`/`turn_end`/`reset`, with usage on `llm_response` |
 | POST | `/api/v1/chat` | say `{text}` (at most 4000 characters); the model answers, then the whole conversation comes back |
 | POST | `/api/v1/reset` | start the conversation over |
 

@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 
 from .config import Config
 from .llm import Completion, Llm, Message
+from .journal import Journal, utcnow as journal_now
 from .queue import CallQueue
 
 SYSTEM = (
@@ -56,11 +57,14 @@ class ChatMessage:
 class Agent:
     """The single agent: appends to the conversation and calls the model."""
 
-    def __init__(self, cfg: Config, llm: Llm | None = None, queue: CallQueue | None = None, system: str = SYSTEM) -> None:
+    def __init__(self, cfg: Config, llm: Llm | None = None, queue: CallQueue | None = None,
+                 journal: Journal | None = None, system: str = SYSTEM) -> None:
         self.cfg = cfg
         self.system = system
         self.llm = llm or Llm(cfg)
         self.queue = queue
+        self.journal = journal
+        self._turn_no = 0
         cfg.home.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(cfg.db, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
@@ -133,20 +137,42 @@ class Agent:
                         Message(role="system", content=self.system),
                         *(Message(role=m.role, content=m.content) for m in self.history()),
                     ]
+                self._turn_no += 1
+                turn = self._turn_no
+                span = f"turn-{turn}"
+                if self.journal:
+                    self.journal.append("five", turn, span, "turn_start", {"text": text})
                 try:
                     if self.queue is not None:
                         reply = await self.queue.submit(
-                            "chat", lambda: asyncio.to_thread(self.llm.complete, messages)
+                            f"turn-{turn}", lambda: asyncio.to_thread(self.llm.complete, messages)
                         )
                     else:
                         reply = self.llm.complete(messages)
-                except Exception:
+                    if self.journal:
+                        self.journal.append("five", turn, f"{span}:llm", "llm_response",
+                                            {"promptTokens": reply.prompt_tokens,
+                                             "completionTokens": reply.completion_tokens,
+                                             "durationMs": reply.duration_ms},
+                                            parent_span_id=span)
+                except Exception as err:
+                    if self.journal:
+                        self.journal.append("five", turn, span, "turn_end", {"reason": "failed", "error": str(err)})
                     # The model did not answer: the message is not part of the conversation.
                     with self._write:
                         self._db.execute("DELETE FROM messages WHERE id = ?", (cur.lastrowid,))
                         self._db.commit()
                     raise
-                return self._save_reply(reply)
+                    # The model did not answer: the message is not part of the conversation.
+                    with self._write:
+                        self._db.execute("DELETE FROM messages WHERE id = ?", (cur.lastrowid,))
+                        self._db.commit()
+                    raise
+                saved = self._save_reply(reply)
+                if self.journal:
+                    self.journal.append("five", turn, span, "turn_end",
+                                        {"reason": "done", "replyId": saved.id})
+                return saved
             finally:
                 self.busy = False
 

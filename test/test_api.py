@@ -160,3 +160,22 @@ def test_cors_refuses_foreign_origin(tmp_path: Path) -> None:
         )
         assert ok.status_code == 200
         assert ok.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+def test_journal_events_and_reset(tmp_path: Path) -> None:
+    with make_client(tmp_path) as c:
+        assert c.get("/api/v1/status").json()["lastSeq"] == 0
+        c.post("/api/v1/chat", json={"text": "hello"})
+        s = c.get("/api/v1/status").json()
+        assert s["lastSeq"] > 0 and s["state"] == "idle"
+        ev = c.get(f"/api/v1/events?after=0").json()
+        types = [e["type"] for e in ev["events"]]
+        assert "turn_start" in types and "llm_response" in types and "turn_end" in types
+        assert ev["last"] == s["lastSeq"]
+        # incremental read
+        assert c.get(f"/api/v1/events?after={ev['last']}").json()["events"] == []
+        # reset is an event; seq never rolls back
+        c.post("/api/v1/reset")
+        ev2 = c.get("/api/v1/events?after=0").json()
+        assert [e["type"] for e in ev2["events"]][-1] == "reset"
+        assert ev2["last"] > ev["last"]

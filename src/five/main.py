@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from .agent import Agent, MAX_MESSAGE_CHARS
 from .config import Config, load_config
+from .journal import Journal
 from .llm import Llm
 from .queue import BudgetExceeded, CallQueue
 
@@ -27,6 +28,8 @@ class Status(BaseModel):
     think: bool
     workspace: str
     busy: bool
+    state: str  # "running" | "idle" (paused lands with the tick)
+    lastSeq: int
 
 
 class ChatMessageOut(BaseModel):
@@ -48,7 +51,12 @@ class SayIn(BaseModel):
 
 def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None = None) -> FastAPI:
     queue = queue or CallQueue(cfg.llm_slots, cfg.token_budget_per_run)
-    agent = agent or Agent(cfg, Llm(cfg), queue)
+    import sqlite3
+
+    journal = Journal(sqlite3.connect(cfg.db, check_same_thread=False))
+    if agent is not None and agent.journal is None:
+        agent.journal = journal
+    agent = agent or Agent(cfg, Llm(cfg), queue, journal)
     app = FastAPI(title="five")
 
     origins = [o.strip() for o in cfg.cors_origins.split(",") if o.strip()]
@@ -98,6 +106,8 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
             think=cfg.think,
             workspace=str(cfg.workspace),
             busy=agent.busy,
+            state="running" if agent.busy else "idle",
+            lastSeq=journal.last_seq(),
         )
 
     @app.get("/api/v1/chat")
@@ -109,9 +119,15 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
         await agent.say_async(body.text)
         return page()
 
+    @app.get("/api/v1/events")
+    def events(after: int = 0, limit: int = 500) -> dict:
+        return {"events": journal.after(after, limit), "last": journal.last_seq()}
+
     @app.post("/api/v1/reset")
     def chat_reset() -> ChatPage:
         agent.reset()
+        # A reset is an event, not a seq rollback: seq is a high-water mark.
+        journal.append("five", 0, f"reset-{journal.last_seq() + 1}", "reset")
         return page()
 
     return app
