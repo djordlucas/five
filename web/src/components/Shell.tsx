@@ -1,10 +1,9 @@
 import type { ComponentChildren } from 'preact';
 import { useLocation } from 'preact-iso';
-import { inboxSeen, online, status } from '../live';
-import { type Section, sectionFor, sections } from '../sections';
+import { online } from '../live';
+import { sectionFor, sections } from '../sections';
 import { cycleTheme, theme } from '../theme';
 import { Icon } from './Icon';
-import { Badge } from './ui';
 import styles from './Shell.module.css';
 
 /**
@@ -27,14 +26,11 @@ export function Shell({ children }: { children: ComponentChildren }) {
             <a key={s.path} href={s.path} class={styles.navLink} aria-current={s === current ? 'page' : undefined}>
               <Icon name={s.icon} size={18} />
               <span>{s.label}</span>
-              <Unread s={s} />
             </a>
           ))}
         </nav>
         <h1 class={styles.title}>{current.label}</h1>
         <div class={styles.status}>
-          {/* Activity's own bar shows the loop. */}
-          {current.path !== '/' && <LoopState />}
           <LiveState />
           <ThemeControl />
         </div>
@@ -49,7 +45,6 @@ export function Shell({ children }: { children: ComponentChildren }) {
           <a key={s.path} href={s.path} class={styles.tab} aria-current={s === current ? 'page' : undefined}>
             <Icon name={s.icon} />
             <span>{s.label}</span>
-            <Unread s={s} />
           </a>
         ))}
         <button type="button" class={styles.tab} onClick={cycleTheme} aria-label="Change theme">
@@ -59,23 +54,6 @@ export function Shell({ children }: { children: ComponentChildren }) {
       </nav>
     </div>
   );
-}
-
-/** A dot on the Inbox link while five has a message this browser has not seen. */
-function Unread({ s }: { s: Section }) {
-  const last = status.value?.inboxLast ?? 0;
-  if (s.path !== '/inbox' || last <= inboxSeen.value) return null;
-  return <span class={styles.unread} role="status" aria-label="New message" />;
-}
-
-/** What five is doing, on every page: how many runs, or paused. */
-function LoopState() {
-  const s = status.value;
-  if (!s) return null;
-  const n = s.active.length;
-  const state = s.running || n > 0 ? 'running' : 'paused';
-  const label = `${s.running ? 'running' : 'paused'}${n ? ` · ${n} ${n === 1 ? 'run' : 'runs'}` : ''}`;
-  return <Badge state={state}>{label}</Badge>;
 }
 
 /** Whether five answers the poll: what the pages show depends on it. */

@@ -1,0 +1,108 @@
+"""Five's HTTP API. Plain FastAPI and JSON; the web UI is served separately
+(compose's `ui` service, or `npm --prefix web run dev` on the host) and talks
+to this API over HTTP.
+
+There is no sign-in: whoever reaches the API can drive the agent. On the host
+five listens on loopback by default; in Docker it is published on every
+interface for remote access. Cross-origin writes come from the separate UI,
+whitelisted by FIVE_CORS_ORIGINS.
+"""
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from openai import APIError
+from pydantic import BaseModel, Field
+
+from .agent import Agent, MAX_MESSAGE_CHARS
+from .config import Config, load_config
+from .llm import Mlx
+
+
+class Status(BaseModel):
+    model: str
+    endpoint: str
+    think: bool
+    workspace: str
+    busy: bool
+
+
+class ChatMessageOut(BaseModel):
+    id: int
+    at: str
+    role: str
+    content: str
+    thinking: str | None = None
+    durationMs: int | None = None
+
+
+class ChatPage(BaseModel):
+    messages: list[ChatMessageOut]
+
+
+class SayIn(BaseModel):
+    text: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
+
+
+def create_app(cfg: Config, agent: Agent | None = None) -> FastAPI:
+    agent = agent or Agent(cfg)
+    app = FastAPI(title="five")
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[o.strip() for o in cfg.cors_origins.split(",") if o.strip()],
+        allow_methods=["GET", "POST"],
+        allow_headers=["*"],
+    )
+
+    @app.exception_handler(ValueError)
+    async def value_error(_: Request, err: ValueError) -> JSONResponse:
+        return JSONResponse(status_code=400, content={"error": {"message": str(err)}})
+
+    # APIConnectionError and friends are APIError subclasses: one handler covers them.
+    @app.exception_handler(APIError)
+    async def model_error(_: Request, err: APIError) -> JSONResponse:
+        return JSONResponse(status_code=502, content={"error": {"message": f"the model did not answer: {err}"}})
+
+    def page() -> ChatPage:
+        return ChatPage(messages=[ChatMessageOut(**m.as_dict()) for m in agent.history()])
+
+    @app.get("/")
+    def root() -> dict:
+        return {"name": "five", "api": "/api/v1/status", "note": "the web UI is served separately"}
+
+    @app.get("/api/v1/status")
+    def status() -> Status:
+        return Status(
+            model=cfg.model,
+            endpoint=cfg.endpoint,
+            think=cfg.think,
+            workspace=str(cfg.workspace),
+            busy=agent.busy,
+        )
+
+    @app.get("/api/v1/chat")
+    def chat_history() -> ChatPage:
+        return page()
+
+    @app.post("/api/v1/chat")
+    async def chat_say(body: SayIn) -> ChatPage:
+        await agent.say_async(body.text)
+        return page()
+
+    @app.post("/api/v1/reset")
+    def chat_reset() -> ChatPage:
+        agent.reset()
+        return page()
+
+    return app
+
+
+cfg = load_config()
+app = create_app(cfg, Agent(cfg, Mlx(cfg)))
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run("five.main:app", host=cfg.api_host, port=cfg.api_port, reload=False)

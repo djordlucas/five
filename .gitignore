@@ -1,6 +1,12 @@
 node_modules/
 web/dist/
 
+# Python (uv)
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
 # five's own data when run from the repo.
 /.five/
 

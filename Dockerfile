@@ -1,70 +1,48 @@
 # five runs and is developed in this image. Two targets:
 #
-#   dev      the toolchain (all deps, the web UI's too, git, make) with the repo
+#   dev      the toolchain (all deps, the web UI's too) with the repo
 #            bind-mounted at /app by compose.yaml; `make ci` runs here.
-#   runtime  production deps, src/ and the built web UI, as the unprivileged
-#            `node` user.
+#   runtime  production deps and src/, as the unprivileged `five` user. The
+#            web UI is NOT served here: compose's `ui` service serves it.
 #
-# All of five's data — its state database, tool sources, node_modules, and the
-# agent's own files and databases — lives in the workspace, /workspace.
+# All of five's data — its chat database — lives in the workspace, /workspace.
 #
-# Node runs the TypeScript sources directly; the only build is the web UI's
-# (web/, Vite), whose output the runtime serves.
+# The base image carries both Python 3.14 (the most recent stable) and uv.
 
-FROM node:24.21.0-bookworm-slim AS base
-ENV npm_config_update_notifier=false \
-    npm_config_fund=false \
-    npm_config_audit=false
-# git and ca-certificates are for the agent's own code and for npm fetching
-# the packages its code imports, not for five itself.
-RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates git \
- && rm -rf /var/lib/apt/lists/*
+FROM ghcr.io/astral-sh/uv:python3.14-bookworm-slim AS base
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_NO_MANAGED_PYTHON=1
 WORKDIR /app
 
 FROM base AS deps
-COPY package.json package-lock.json ./
-RUN npm ci
-
-# The web UI: its dependencies, then its build. It imports the API's types
-# from src/api/types.ts.
-FROM base AS web
-COPY web/package.json web/package-lock.json web/
-RUN npm ci --prefix web
-COPY src/api/types.ts src/api/types.ts
-COPY web web
-RUN npm --prefix web run build
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --no-install-project
 
 FROM base AS dev
-RUN apt-get update \
- && apt-get install -y --no-install-recommends make \
- && rm -rf /var/lib/apt/lists/*
-COPY --from=deps /app/node_modules node_modules
-COPY --from=web /app/web/node_modules web/node_modules
+COPY --from=deps /app/.venv .venv
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked
 COPY . .
 ENV FIVE_WORKSPACE=/workspace
 CMD ["bash"]
 
-FROM base AS prod-deps
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
-
 FROM base AS runtime
-COPY --from=prod-deps /app/node_modules node_modules
-COPY package.json ./
+COPY --from=deps /app/.venv .venv
+COPY pyproject.toml uv.lock ./
 COPY src src
-COPY --from=web /app/web/dist web/dist
-RUN mkdir -p /workspace && chown node:node /workspace
+RUN uv sync --locked --no-dev \
+ && chmod -R a+rX src
+RUN groupadd -r five && useradd -r -g five -d /workspace -s /usr/sbin/nologin five \
+ && mkdir -p /workspace && chown five:five /workspace
 # five listens on every interface inside the container; compose publishes the
-# port on the host's loopback only. Ollama, or MLX's servers, run on the host.
-ENV FIVE_WORKSPACE=/workspace \
+# port on the host's loopback only. MLX's server runs on the host.
+ENV PATH=/app/.venv/bin:$PATH \
+    FIVE_WORKSPACE=/workspace \
     FIVE_API_ADDR=0.0.0.0:5555 \
-    FIVE_OLLAMA_ENDPOINT=http://host.docker.internal:11434 \
-    FIVE_MLX_ENDPOINT=http://host.docker.internal:8080 \
-    FIVE_MLX_LEAD_ENDPOINT=http://host.docker.internal:8081 \
-    NODE_ENV=production
+    FIVE_MLX_ENDPOINT=http://host.docker.internal:8080
 EXPOSE 5555
-USER node
+USER five
 WORKDIR /workspace
 VOLUME ["/workspace"]
-ENTRYPOINT ["node", "--disable-warning=ExperimentalWarning", "/app/src/main.ts"]
+CMD ["uvicorn", "five.main:app", "--host", "0.0.0.0", "--port", "5555"]
