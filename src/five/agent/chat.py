@@ -10,6 +10,7 @@ from ..config import Config
 from ..llm.client import Completion, Llm, Message
 from ..state.journal import Journal, utcnow as journal_now
 from ..llm.queue import CallQueue
+from .loop import AgentLoop
 
 SYSTEM = (
     "You are Five, an agent in a workspace on someone's machine. "
@@ -58,12 +59,13 @@ class Agent:
     """The single agent: appends to the conversation and calls the model."""
 
     def __init__(self, cfg: Config, llm: Llm | None = None, queue: CallQueue | None = None,
-                 journal: Journal | None = None, system: str = SYSTEM) -> None:
+                 journal: Journal | None = None, loop: AgentLoop | None = None, system: str = SYSTEM) -> None:
         self.cfg = cfg
         self.system = system
         self.llm = llm or Llm(cfg)
         self.queue = queue
         self.journal = journal
+        self.loop = loop
         self._turn_no = 0
         cfg.home.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(cfg.db, check_same_thread=False)
@@ -133,17 +135,21 @@ class Agent:
                         "INSERT INTO messages (at, role, content) VALUES (?, 'user', ?)", (utcnow(), text)
                     )
                     self._db.commit()
-                    messages = [
-                        Message(role="system", content=self.system),
-                        *(Message(role=m.role, content=m.content) for m in self.history()),
-                    ]
+                    # The loop prepends the system prompt itself; the direct paths need it here.
+                    history = [Message(role=m.role, content=m.content) for m in self.history()]
+                    messages = history if self.loop is not None else [Message(role="system", content=self.system), *history]
                 self._turn_no += 1
                 turn = self._turn_no
                 span = f"turn-{turn}"
                 if self.journal:
                     self.journal.append("five", turn, span, "turn_start", {"text": text})
                 try:
-                    if self.queue is not None:
+                    if self.loop is not None:
+                        self.loop.run_id = f"turn-{turn}"
+                        result = await self.loop.run(messages, self.system)
+                        reply = Completion(content=result.answer, thinking=result.thinking,
+                                           prompt_tokens=0, completion_tokens=0)
+                    elif self.queue is not None:
                         reply = await self.queue.submit(
                             f"turn-{turn}", lambda: asyncio.to_thread(self.llm.complete, messages)
                         )

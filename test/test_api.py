@@ -19,7 +19,7 @@ class StubLlm(Llm):
     def __init__(self) -> None:
         pass
 
-    def complete(self, messages: list[Message], max_tokens: int | None = None) -> Completion:
+    def complete(self, messages: list[Message], max_tokens: int | None = None, tools: list | None = None) -> Completion:
         last = [m for m in messages if m.role == "user"][-1].content
         return Completion(content=f"five heard: {last}", thinking=None, prompt_tokens=1, completion_tokens=1, duration_ms=5)
 
