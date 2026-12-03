@@ -122,6 +122,40 @@ become plain API endpoints).
 Two things nine lacks that five adds: **exponential backoff on tool retries**
 and a **max-steps cap per turn**.
 
+## Self-modification
+
+Five can change itself, but only through tools, and every change is journaled.
+What it can modify: **tools** (Python code it writes), **memories and
+knowledge** (KV rows / workspace files), **data** (workspace files),
+**processes** (background job definitions — data, not code), and **its own
+self-model keys**.
+
+- **Tools are Python files.** A tool lives at `<workspace>/.five/tools/<name>.py`,
+  exposing `run(args: dict) -> str` plus a JSON schema for `args`. The registry
+  hot-loads the directory: a new or changed file is imported and activated at
+  runtime — that is the "hot-addable" requirement, without nine's plugin
+  processes. Tool code gets the stdlib and the workspace as cwd; it cannot
+  import five's internals.
+- **Trial before save.** `define_tool` writes the candidate to a staging path
+  and runs it once with a `test_input` in a **copy of the workspace**
+  (subprocess, timeout, resource-capped). It is moved into the live tools
+  directory only if the trial succeeds — old five's rule that a change which
+  breaks nothing and writes nothing is refused. A revision is refused while
+  the tool's recent trials all succeeded, so working code isn't rewritten for
+  the sake of it.
+- **Approval gate.** Activating or replacing tool *code* requires human
+  approval through the API (a pending row in SQLite that the UI shows) — nine's
+  approval gate, simplified. Writes to data, memories and process definitions
+  don't need approval; they're journaled.
+- **Rollback and auto-disable.** Every activation journals the previous
+  content, so any version is restorable. A tool whose calls fail repeatedly is
+  auto-disabled (not deleted).
+- **Caps.** Max tool count (20), max source size, per-call timeout, and the
+  spill cap on outputs all apply to self-written tools exactly as to built-ins.
+- **Not borrowed from nine:** plugin processes, MCP servers, capability
+  grants, and the tool VM — five runs generated code as plain in-process
+  Python under the trial/approval rules above.
+
 ## Risks and open questions
 
 - **16 GB holds one small model with room, not two.** A 9B planner beside
@@ -130,10 +164,11 @@ and a **max-steps cap per turn**.
 - **Small models loop and repeat.** Mitigated by small contexts, step
   budgets and reminders two steps before the last; needs re-measuring in the
   new architecture.
-- **Self-modification is sharp.** Five can write its own tools and processes;
-  the trial-on-a-copy mechanism (a change is tried in a copy of the workspace
-  before it is saved) is what makes that safe. Open: how much self-modification
-  the Python base should allow in v1.
+- **Self-modification is sharp** — answered above: trial-on-a-copy plus a
+  human approval gate for code changes, caps, journaled rollback. Residual
+  risk: Python can't be sandboxed in-process, so a malicious tool runs with
+  five's privileges during its trial; the trial subprocess's resource caps
+  and the approval gate are the mitigation, and "no sign-in" stays a limit.
 - **MLX cannot constrain output to a JSON schema**, and greedy sampling
   loops; sampling parameters and prompt-side schemas carry that load (old
   five, tests 13–14). Mistral's API does support response formats, which
