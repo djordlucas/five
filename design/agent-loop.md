@@ -9,7 +9,7 @@ serialized (one turn at a time per agent). Ported from nine's
 ```
 run_turn(user_text)
   ├─ append user message to history; clear per-turn scratchpad
-  ├─ optional plan pass (tool-free call, ≤512 tokens) — only if the model
+  ├─ optional plan pass (tool-free call, ≤512 tokens — the same cap the context builder gives the advisory plan) — only if the model
   │   has no native thinking; a plan-review refusal re-runs the pass
   └─ inner loop, up to MAX_STEPS (five adds this — nine has no cap):
       ├─ maybe_compact()            — context ≥75% of window

@@ -34,9 +34,16 @@ Config: `FIVE_BACKEND=mlx|mistral`, `FIVE_MODEL`, endpoint, `FIVE_MAX_TOKENS`
 - Other provider errors fail the turn (journaled); the queue moves on.
 - Per-call timeout is generous (MLX generates on the host): 900s.
 
+## Token budget (hosted backends)
+
+Mistral calls are billed, so every run (a turn with a goal, a job) has a
+token budget: `FIVE_TOKEN_BUDGET_PER_RUN` (default 0 = unlimited, for local
+MLX). The queue checks the run's accumulated usage — summed from the
+journal's `llm_response` events — before dispatching a call; over budget, the
+call is refused with an observation ("token budget exhausted"), never sent.
+
 ## Limits
 
 - One client, one backend at a time; switching backend = config change +
   restart.
-- Hosted calls count against a per-run token budget (DESIGN.md risks); the
-  journal's `llm_response` events carry usage for accounting.
+- The journal's `llm_response` events carry usage for accounting and metrics.

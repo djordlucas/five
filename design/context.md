@@ -5,11 +5,15 @@ code works with 4B and big models. Ported from nine's `internal/context`.
 
 ## Token estimate and calibration
 
-- Estimate: `ceil(bytes * 100 / 345)` (integer math; deliberately below the
-  measured 3.48–3.64 chars/token — under-counting is the harmful direction).
+- Estimate: `ceil(chars * 100 / 345)` (integer math on **chars**; the measured
+  ratio is 3.48–3.64 **bytes** per token — deliberately under-counted, since
+  under-counting is the harmful direction; non-ASCII text is covered because
+  UTF-8 bytes ≥ chars).
 - Calibration: shared per model, learns only **upward** (scale 1.0 → 1.6,
   quarter-step EMA) from provider-reported input tokens on calls whose
-  estimate ≥ 1000 tokens. Budgets are spent in calibrated tokens.
+  estimate ≥ 1000 tokens. The budget is spent in **estimated** tokens:
+  `budget = window * 1000 / scale` — the scale only shrinks the budget, and
+  is used to compare against provider-reported tokens.
 
 ## The waterfall (one request per inner-loop iteration)
 
@@ -25,7 +29,7 @@ included only if it fits, else dropped (never the core):
 | P2.7 | compaction summary | cap ~8% of window, rides in the system prompt |
 | P3 | history | `trim_front`: keep the newest that fits, drop oldest |
 | P4 | scratchpad (ReAct entries) | oldest dropped first |
-| P4.5 | advisory plan | cap 500 tokens |
+| P4.5 | advisory plan | cap 512 tokens |
 | P5 | extras | only if ≥ 200 tokens remain |
 
 The query vector comes from embedding the user text at turn start.
@@ -45,8 +49,9 @@ The query vector comes from embedding the user text at turn start.
 
 ## Spill (tool outputs)
 
-Every tool result is capped at ~2048 tokens (~8000 chars). Over-cap output is
-written whole under `spill/` in the store and replaced by a banner + head
+Every tool result is capped at 2048 tokens (~7000 chars at the estimate rate).
+Over-cap output is written whole to a spill file (see journal-and-state.md:
+`<workspace>/.five/spill/<id>`) and replaced by a banner + head
 (2/3) + elision marker + tail (1/3) preview (~1536 chars) naming the spill
 path and the read-back tool (`read_file` with offset/limit). `read_file`
 routes the `spill/` prefix to the store, everything else to the workspace —

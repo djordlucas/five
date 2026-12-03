@@ -7,17 +7,25 @@ turns, bounded by the queue.
 ## One tick
 
 ```python
-async def tick():
-    for job in store.due():                 # next_at <= now
-        asyncio.create_task(run_job(job))   # process / pursue / tool job
-    for ev in journal.after(last_seen):     # completions since last tick
-        last_seen = ev.seq
-        store.apply(ev)                     # update job/process state
-        notify(ev)                          # UI event; model-visible via tools
-    if person_waiting and not agent.busy:
-        asyncio.create_task(agent.run_turn(...))
-    await asyncio.sleep(cfg.tick_ms / 1000)
+async def tick():                            # started once at app startup, supervised
+    while True:
+        for job in store.due():              # next_at <= now
+            tasks.add(asyncio.create_task(run_job(job)))   # tracked, cancelled on shutdown
+        for ev in journal.after(last_seen):  # completions since last tick
+            last_seen = ev.seq
+            store.apply(ev)                  # update job/process state
+            notify(ev)                       # UI event; model-visible via tools
+        reap_orphaned_tool_containers()      # podman containers whose turn died (by label)
+        if person_waiting and not agent.busy:
+            tasks.add(asyncio.create_task(agent.run_turn(...)))
+        await asyncio.sleep(cfg.tick_ms / 1000)
 ```
+
+The tick is a single asyncio task started at FastAPI startup; every spawned
+job/turn task is tracked in a set and cancelled on shutdown (with their
+journal rows marked `interrupted`, so restart recovery applies). All state
+transitions go through the tick or through journaled task events, so the
+journal and the tables cannot disagree.
 
 ## States
 

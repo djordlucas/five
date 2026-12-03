@@ -11,7 +11,9 @@ requirements are below; the sections after them are the design.
 - [LLM backends and queue](design/backends-and-queue.md) — MLX + Mistral, N-slot queue, retries, sampling
 - [Tools and self-modification](design/tools-and-self-modification.md) — hot-loaded tools, trial, approval, podman isolation
 - [Scheduler tick](design/scheduler-tick.md) — the heartbeat, processes/goals/jobs, idle/paused
-- [API and UI](design/api-and-ui.md) — endpoints, SSE events, the separate UI
+- [API and UI](design/api-and-ui.md) — endpoints, SSE events, the separate UI, the one config table
+- [Verification](design/verification.md) — code checks what the model says; the primary metric's mechanism
+- [Self-model and learning](design/self-model.md) — the live self block and the reflection process
 
 ## Context
 
