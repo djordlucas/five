@@ -65,7 +65,7 @@ environment only; `.env.example` lists every variable:
 | `FIVE_WORKSPACE` | current directory (Podman: `/workspace`) | where everything lives, under `.five/` |
 | `FIVE_API_ADDR` | `127.0.0.1:5555` (Podman: `0.0.0.0:5555`) | where the API listens |
 | `FIVE_CORS_ORIGINS` | `*` | origins the API answers cross-origin (the separate UI) |
-| `FIVE_PUBLISH`, `FIVE_UI_PUBLISH` | `0.0.0.0` | Podman: host interfaces ports 5555 / 5173 are published on |
+| `FIVE_PUBLISH`, `FIVE_UI_PUBLISH` | `127.0.0.1` | Podman: host interface ports 5555 / 5173 are published on (loopback unless changed) |
 
 ## API
 
@@ -93,8 +93,8 @@ JSON over HTTP; writes need `content-type: application/json`.
 
 ## Limits
 
-- **No sign-in.** Podman publishes the ports on every interface: anyone who
-  reaches them can chat with five. `FIVE_PUBLISH=127.0.0.1` keeps it local.
+- **No sign-in.** The ports publish on loopback by default: anyone who can
+  reach them can drive five. `FIVE_PUBLISH=0.0.0.0` opens them to the network.
 - **One conversation, no streaming yet.** The UI waits for the whole reply;
   `busy` says five is answering.
 - **One model server per model**, and the name sent must match the one it

@@ -20,9 +20,9 @@ services:
       - path: .env
         required: false
     ports:
-      # Every interface, for remote access. There is no sign-in: whoever reaches
-      # this port can chat with five. FIVE_PUBLISH=127.0.0.1 keeps it local.
-      - "${FIVE_PUBLISH:-0.0.0.0}:5555:5555"
+      # Loopback by default: there is no sign-in, so whoever reaches this port
+      # can drive five. FIVE_PUBLISH=0.0.0.0 publishes on every interface.
+      - "${FIVE_PUBLISH:-127.0.0.1}:5555:5555"
     restart: unless-stopped
 
   ui:
@@ -37,7 +37,7 @@ services:
       VITE_API_TARGET: http://five:5555
     command: sh -c "npm ci && npm run dev -- --host 0.0.0.0 --port 5173 --strictPort"
     ports:
-      - "${FIVE_UI_PUBLISH:-0.0.0.0}:5173:5173"
+      - "${FIVE_UI_PUBLISH:-127.0.0.1}:5173:5173"
     depends_on:
       - five
 
