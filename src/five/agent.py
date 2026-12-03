@@ -60,7 +60,7 @@ class Agent:
         self.system = system
         self.mlx = mlx or Mlx(cfg)
         cfg.home.mkdir(parents=True, exist_ok=True)
-        self._db = sqlite3.connect(cfg.chat_db, check_same_thread=False)
+        self._db = sqlite3.connect(cfg.db, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._db.execute(
             "CREATE TABLE IF NOT EXISTS messages ("

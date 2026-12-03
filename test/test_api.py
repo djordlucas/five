@@ -24,19 +24,31 @@ class StubMlx(Mlx):
         return Completion(content=f"five heard: {last}", thinking=None, prompt_tokens=1, completion_tokens=1, duration_ms=5)
 
 
-def make_client(tmp_path: Path) -> TestClient:
-    cfg = Config(
+def make_config(tmp_path: Path) -> Config:
+    return Config(
+        backend="mlx",
         model="stub",
-        endpoint="http://stub:8080",
+        mlx_endpoint="http://stub:8080",
+        mistral_endpoint="https://api.mistral.ai/v1",
+        mistral_api_key="",
         think=False,
         max_tokens=128,
+        llm_slots=4,
+        tool_slots=4,
+        max_steps=12,
+        tick_ms=1000,
+        token_budget_per_run=0,
+        tool_executor="local",
         workspace=tmp_path,
         home=tmp_path / ".five",
-        chat_db=tmp_path / ".five" / "chat.db",
+        db=tmp_path / ".five" / "five.db",
         api_addr="127.0.0.1:5555",
-        cors_origins="*",
+        cors_origins="http://localhost:5173",
     )
-    return TestClient(create_app(cfg, Agent(cfg, StubMlx())))
+
+
+def make_client(tmp_path: Path) -> TestClient:
+    return TestClient(create_app(make_config(tmp_path), Agent(make_config(tmp_path), StubMlx())))
 
 
 def test_status(tmp_path: Path) -> None:
@@ -95,18 +107,56 @@ def test_failed_model_call_leaves_no_message(tmp_path: Path) -> None:
         def complete(self, messages: list[Message], max_tokens: int | None = None) -> Completion:
             raise APIConnectionError(request=httpx.Request("POST", "http://stub:8080/v1/chat/completions"))
 
-    cfg = Config(
-        model="stub",
-        endpoint="http://stub:8080",
-        think=False,
-        max_tokens=128,
-        workspace=tmp_path,
-        home=tmp_path / ".five",
-        chat_db=tmp_path / ".five" / "chat.db",
-        api_addr="127.0.0.1:5555",
-        cors_origins="*",
-    )
+    cfg = make_config(tmp_path)
     with TestClient(create_app(cfg, Agent(cfg, DownMlx()))) as c:
         r = c.post("/api/v1/chat", json={"text": "hello"})
         assert r.status_code == 502
         assert c.get("/api/v1/chat").json()["messages"] == []
+
+
+def test_config_backends_and_defaults(tmp_path: Path) -> None:
+    from five.config import load_config
+
+    c = load_config({"FIVE_WORKSPACE": str(tmp_path)})
+    assert c.backend == "mlx"
+    assert c.endpoint == "http://localhost:8080"
+    assert c.llm_slots == 4 and c.tool_slots == 4 and c.max_steps == 12 and c.tick_ms == 1000
+    assert c.token_budget_per_run == 0
+    assert c.db == tmp_path / ".five" / "five.db"
+    assert "*" not in c.cors_origins
+
+    m = load_config({"FIVE_BACKEND": "mistral", "MISTRAL_API_KEY": "k", "FIVE_MODEL": "mistral-small"})
+    assert m.backend == "mistral" and m.endpoint == "https://api.mistral.ai/v1"
+
+    for env, msg in [
+        ({"FIVE_BACKEND": "mistral"}, "MISTRAL_API_KEY"),
+        ({"FIVE_BACKEND": "ollama"}, "FIVE_BACKEND"),
+        ({"FIVE_TOOL_EXECUTOR": "local", "FIVE_API_ADDR": "0.0.0.0:5555"}, "loopback"),
+        ({"FIVE_TOOL_EXECUTOR": "vm"}, "FIVE_TOOL_EXECUTOR"),
+        ({"FIVE_MAX_STEPS": "0"}, "FIVE_MAX_STEPS"),
+    ]:
+        try:
+            load_config(env)
+            raise AssertionError(f"expected ValueError for {env}")
+        except ValueError as e:
+            assert msg in str(e)
+
+
+def test_cors_refuses_foreign_origin(tmp_path: Path) -> None:
+    with make_client(tmp_path) as c:
+        r = c.post(
+            "/api/v1/chat",
+            json={"text": "hi"},
+            headers={"Origin": "http://evil.example", "content-type": "application/json"},
+        )
+        assert r.status_code == 403  # a foreign origin's write is refused
+        ok = c.options(
+            "/api/v1/chat",
+            headers={
+                "Origin": "http://localhost:5173",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type",
+            },
+        )
+        assert ok.status_code == 200
+        assert ok.headers["access-control-allow-origin"] == "http://localhost:5173"
