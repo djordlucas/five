@@ -6,10 +6,10 @@ import sqlite3
 import threading
 from datetime import datetime, timezone
 
-from .config import Config
-from .llm import Completion, Llm, Message
-from .journal import Journal, utcnow as journal_now
-from .queue import CallQueue
+from ..config import Config
+from ..llm.client import Completion, Llm, Message
+from ..state.journal import Journal, utcnow as journal_now
+from ..llm.queue import CallQueue
 
 SYSTEM = (
     "You are Five, an agent in a workspace on someone's machine. "

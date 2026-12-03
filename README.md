@@ -92,10 +92,12 @@ JSON over HTTP; writes need `content-type: application/json`.
 
 | Path | Holds |
 |---|---|
-| `src/five/config.py` | configuration, from the environment only |
-| `src/five/llm.py` | the MLX client (OpenAI-compatible) |
-| `src/five/agent.py` | the single agent and its SQLite conversation |
-| `src/five/main.py` | the FastAPI app |
+| `src/five/config.py` | configuration, from the environment only (the one table is above) |
+| `src/five/main.py` | entry point (`uvicorn five.main:app`) |
+| `src/five/api/` | the FastAPI app and its endpoints |
+| `src/five/agent/` | the agent: the chat conversation store (loop lands in step 4) |
+| `src/five/llm/` | the OpenAI-compatible client (mlx/mistral) and the call queue |
+| `src/five/state/` | the journal and the SQLite state in `<workspace>/.five/five.db` |
 | `web/` | the web UI (Preact + Vite), served separately |
 | `test/` | pytest, with the model stubbed — nothing calls a real model |
 | `Containerfile`, `compose.yaml`, `Makefile` | the container setup and the everyday commands |
