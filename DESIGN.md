@@ -19,6 +19,16 @@ sections are still to be designed.
 - LLM calls: asynchronous by nature and queued when N max in-flight requests are already running, to keep the system responsive and leave room for concurrency, parallelism and future needs.
 - LLM backends: local MLX (`mlx_lm.server` on Apple silicon) **or Mistral's hosted API** (`api.mistral.ai`) — both speak the OpenAI chat completions API, so one client serves both; the backend is chosen by configuration (endpoint + key), not code. The API key comes from the environment only and is never logged.
 - Tools: supports tool calls from the model, with tools hot-addable at runtime.
+  - **Parallel tool calls:** when the model issues several calls in one reply,
+    five runs them in parallel (up to `FIVE_TOOL_SLOTS` at once, the dispatcher's
+    only concurrency limit) and joins the results in call order. Independent
+    calls never wait on each other.
+  - **The tick watches the work:** every scheduler tick (code, every
+    `FIVE_TICK_MS`, never the model) starts what is due, and detects what
+    finished — from the journal events and the jobs/processes state tables.
+    Whatever is not done is monitored: its state, progress and last output are
+    readable by the model through tools (`job_check`, `process_list`) and by
+    the UI through status/events.
 - Self-modification: five can write its own tools, data, memories, knowledge, databases and processes.
   - Processes are the background work mechanism, akin to sub-agents. A process can be ephemeral, continuous, scheduled or reactive.
 - Events: all events are persisted and readable by the model through tooling.
@@ -118,6 +128,7 @@ become plain API endpoints).
 | Hooks (OnToolStart/End, OnChunk, OnContextUpdate) | a `Hooks` dataclass per turn, pushed to the UI over SSE |
 | Checkpoint (history + summary) persisted per turn | JSON columns on the conversation row in the workspace SQLite |
 | Goals / processes / queued messages, scaled down | `goals`, `processes`, `queued_messages` tables; one in-process `asyncio` scheduler, no sweeper daemons |
+| Parallel tool dispatch (nine runs calls sequentially per turn — five extends this) | dispatcher: `await asyncio.gather(...)` over the turn's tool calls, capped at `FIVE_TOOL_SLOTS`, results appended in call order; the tick loop polls journal/state for finished work |
 
 Two things nine lacks that five adds: **exponential backoff on tool retries**
 and a **max-steps cap per turn**.
