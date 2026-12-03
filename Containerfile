@@ -40,7 +40,7 @@ RUN groupadd -r five && useradd -r -g five -d /workspace -s /usr/sbin/nologin fi
 ENV PATH=/app/.venv/bin:$PATH \
     FIVE_WORKSPACE=/workspace \
     FIVE_API_ADDR=0.0.0.0:5555 \
-    FIVE_MLX_ENDPOINT=http://host.docker.internal:8080
+    FIVE_MLX_ENDPOINT=http://host.containers.internal:8080
 EXPOSE 5555
 USER five
 WORKDIR /workspace

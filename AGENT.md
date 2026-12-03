@@ -34,10 +34,10 @@ separately:
   `ui` service, or `make ui-host` — proxying `/api` to the API. The API never
   serves static files.
 - All of five's data lives in the workspace, under `<workspace>/.five/`
-  (currently the chat database). Docker mounts `./workspace` at `/workspace`.
-- Docker: `Dockerfile` on `ghcr.io/astral-sh/uv:python3.14-bookworm-slim` with
+  (currently the chat database). Podman mounts `./workspace` at `/workspace`.
+- Podman: `Containerfile` on `ghcr.io/astral-sh/uv:python3.14-bookworm-slim` with
   `dev` and `runtime` targets; `compose.yaml` runs `five` (API, :5555) and
-  `ui` (:5173). MLX runs on the host, reached as `host.docker.internal` —
+  `ui` (:5173). MLX runs on the host, reached as `host.containers.internal` —
   pick another host port via `FIVE_MLX_ENDPOINT` when 8080 is taken.
 
 ## Changes that cross layers
@@ -52,15 +52,15 @@ same change.**
   table, and the UI page that uses the endpoint.
 - Configuration is environment only: a new variable goes in
   `src/five/config.py` and `.env.example` together.
-- `compose.yaml`, `Dockerfile` and `Makefile` change together when ports,
+- `compose.yaml`, `Containerfile` and `Makefile` change together when ports,
   targets or commands move.
 
 ## Documentation style
 
 The **README is the doc**: conclusion first, every sentence carries a fact,
 headings name their subject, tables for anything with more than one attribute,
-a `## Limits` section last, and no superseded content (the old experiment's
-charts stay in `docs/`, unlinked). `.env.example` lists every variable.
+a `## Limits` section last, and no superseded content. `.env.example` lists
+every variable.
 
 ## Commit discipline
 
@@ -78,6 +78,6 @@ A change that does not pass both is not ready to commit. **`make ci-host`
   `uv run …`. The package is `src/five` (src layout, hatchling).
 - The web UI needs **Node ≥ 24**: `npm ci --prefix web`, then
   `npm --prefix web run dev|build|typecheck`.
-- Docker for the full stack: `make up` / `make down` / `make logs` / `make dev`.
+- Podman for the full stack: `make up` / `make down` / `make logs` / `make dev`.
 - `make mlx` runs MLX's server for the model (`MLX_MODEL`,
   `mlx-community/Qwen3.5-4B-MLX-4bit` by default) on host :8080.
