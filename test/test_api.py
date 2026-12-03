@@ -9,11 +9,11 @@ from openai import APIConnectionError
 
 from five.agent import Agent
 from five.config import Config
-from five.llm import Completion, Message, Mlx
+from five.llm import Completion, Llm, Message
 from five.main import create_app
 
 
-class StubMlx(Mlx):
+class StubLlm(Llm):
     """Answers without a server: an echo of the last user message."""
 
     def __init__(self) -> None:
@@ -48,7 +48,7 @@ def make_config(tmp_path: Path) -> Config:
 
 
 def make_client(tmp_path: Path) -> TestClient:
-    return TestClient(create_app(make_config(tmp_path), Agent(make_config(tmp_path), StubMlx())))
+    return TestClient(create_app(make_config(tmp_path), Agent(make_config(tmp_path), StubLlm())))
 
 
 def test_status(tmp_path: Path) -> None:
@@ -103,12 +103,12 @@ def test_message_length_limits(tmp_path: Path, text: str) -> None:
 
 
 def test_failed_model_call_leaves_no_message(tmp_path: Path) -> None:
-    class DownMlx(StubMlx):
+    class DownLlm(StubLlm):
         def complete(self, messages: list[Message], max_tokens: int | None = None) -> Completion:
             raise APIConnectionError(request=httpx.Request("POST", "http://stub:8080/v1/chat/completions"))
 
     cfg = make_config(tmp_path)
-    with TestClient(create_app(cfg, Agent(cfg, DownMlx()))) as c:
+    with TestClient(create_app(cfg, Agent(cfg, DownLlm()))) as c:
         r = c.post("/api/v1/chat", json={"text": "hello"})
         assert r.status_code == 502
         assert c.get("/api/v1/chat").json()["messages"] == []
