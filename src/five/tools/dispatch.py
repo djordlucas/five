@@ -62,6 +62,7 @@ class Dispatcher:
     def __init__(self, registry: ToolRegistry, workspace: Path, slots: int,
                  executor: LocalExecutor | None = None) -> None:
         self.registry = registry
+        self.store = registry.store
         self.workspace = workspace
         self._sem = asyncio.Semaphore(slots)
         self.executor = executor or LocalExecutor()
@@ -104,7 +105,7 @@ class Dispatcher:
         if tool.is_file_tool:
             assert tool.dir is not None
             return await self.executor.run(tool.dir, args, self.workspace)
-        result = tool.run_impl(args, self.workspace)
+        result = tool.run_impl(args, self.workspace, self.store)
         if asyncio.iscoroutine(result):
             result = await result
         return str(result)
