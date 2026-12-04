@@ -5,7 +5,7 @@ and the UI. Ported from nine's `internal/memory`.
 
 ## Two databases
 
-- **`<workspace>/.five/five.db` — the journal** (append-only `session_events`
+- **`<workspace>/.five/journal.db` — the journal** (append-only `session_events`
   only). WAL mode.
 - **`<workspace>/.five/state.db` — the state** (`src/five/state/store.py`):
   chat `messages`, `kv` (memories, self-model keys), `approvals`, and the
@@ -13,7 +13,7 @@ and the UI. Ported from nine's `internal/memory`.
   so the tick and in-flight job tasks can write concurrently.
 
 ```sql
--- five.db (journal)
+-- journal.db (journal)
 session_events(seq INTEGER PRIMARY KEY AUTOINCREMENT,  -- AUTOINCREMENT is load-bearing:
                agent_id TEXT NOT NULL,                  -- scrub deletes rows, plain rowid would reuse seqs
                turn INTEGER NOT NULL,

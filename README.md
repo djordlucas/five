@@ -34,7 +34,7 @@ Vite) but is served separately from the API.
 
 | Part | What it does |
 |---|---|
-| The agent | `src/five/agent/`: one conversation in `<workspace>/.five/five.db`, one turn at a time. A turn runs the ReAct loop (`loop.py`): model call → tool calls (parallel, capped at `FIVE_TOOL_SLOTS`) → observations, up to `FIVE_MAX_STEPS`, with a repeat guard and empty-answer redraws. Built-in tools: `list_files`, `read_file`, `fetch_url`, `memory_list`, `memory_search` (durable memories from compaction). A turn whose model call fails is rolled back and answered with a `502`. |
+| The agent | `src/five/agent/`: one conversation in `<workspace>/.five/journal.db`, one turn at a time. A turn runs the ReAct loop (`loop.py`): model call → tool calls (parallel, capped at `FIVE_TOOL_SLOTS`) → observations, up to `FIVE_MAX_STEPS`, with a repeat guard and empty-answer redraws. Built-in tools: `list_files`, `read_file`, `fetch_url`, `memory_list`, `memory_search` (durable memories from compaction). A turn whose model call fails is rolled back and answered with a `502`. |
 | The model | `src/five/llm.py`: one `openai` client, two backends by config — local MLX or Mistral's hosted API (`FIVE_BACKEND`). Sampling as before: temperature 1.0, top_p 0.95, top_k 20, presence penalty 1.5; thinking via `chat_template_kwargs`. For MLX the `model` sent must match the server's `--model` (404 otherwise). All calls go through `src/five/queue.py`: at most `FIVE_LLM_SLOTS` in flight, 429s retried on a fixed schedule, per-run token budget enforced before dispatch. |
 | The API | `src/five/main.py`: FastAPI, JSON. `GET /api/v1/status`, `GET`/`POST /api/v1/chat`, `POST /api/v1/reset`. Errors are `{"error": {"message": …}}` (`400` bad input, `502` model down). It serves no static files; CORS is open to `FIVE_CORS_ORIGINS` for the separate UI. |
 | The UI | `web/`: Preact + Vite, kept from the old five — the shell, theme, markdown and chat styles — reduced to one Chat page: the conversation as bubbles, markdown replies, a composer (Enter sends), Reset. Served by its own process, proxying `/api` to five. |
@@ -98,7 +98,7 @@ JSON over HTTP; writes need `content-type: application/json`.
 | `src/five/api/` | the FastAPI app and its endpoints |
 | `src/five/agent/` | the agent: chat conversation store + the ReAct loop (`loop.py`) |
 | `src/five/llm/` | the OpenAI-compatible client (mlx/mistral) and the call queue |
-| `src/five/state/` | the journal (`five.db`, append-only events) and the state store (`state.db`: messages, kv, approvals) |
+| `src/five/state/` | the journal (`journal.db`, append-only events) and the state store (`state.db`: messages, kv, approvals) |
 | `src/five/context.py` | context management: token estimate + calibration, waterfall builder, trim, 90% warning, compaction at 75% |
 | `src/five/tools/` | the tool registry (hot-loaded `.five/tools/`), built-ins, dispatcher (parallel calls, retries, spill), `LocalExecutor` |
 | `web/` | the web UI (Preact + Vite), served separately |

@@ -6,7 +6,7 @@ from five.state.journal import SCRUB_KEEP_TURNS, Journal
 
 
 def make(tmp_path) -> Journal:
-    return Journal(sqlite3.connect(tmp_path / "five.db", check_same_thread=False))
+    return Journal(sqlite3.connect(tmp_path / "journal.db", check_same_thread=False))
 
 
 def test_append_after_last_seq(tmp_path) -> None:
