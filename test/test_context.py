@@ -108,7 +108,7 @@ def test_loop_compacts_on_overflow_and_resends(tmp_path) -> None:
 def test_compaction_persists_memories_to_kv(tmp_path) -> None:
     import sqlite3
 
-    from five.state.journal import Journal
+    from five.state.store import Store
 
     class CompactLlm:
         def __init__(self) -> None:
@@ -121,13 +121,13 @@ def test_compaction_persists_memories_to_kv(tmp_path) -> None:
                                  prompt_tokens=10, completion_tokens=50)
             return Completion(content="answer", prompt_tokens=5, completion_tokens=5)
 
-    journal = Journal(sqlite3.connect(tmp_path / "five.db", check_same_thread=False))
+    store = Store(tmp_path / "state.db")
     registry = ToolRegistry(tmp_path)
     loop = AgentLoop(CompactLlm(), CallQueue(4), Dispatcher(registry, tmp_path, 4),
-                     journal=journal, max_steps=4, window_tokens=200, run_id="t")
+                     store=store, max_steps=4, window_tokens=200, run_id="t")
     history = [msg("user", "u" * 300) for _ in range(5)]
     asyncio.run(loop.run(history, "sys"))
-    mems = journal.kv_list("memory/")
+    mems = store.kv_list("memory/")
     assert len(mems) == 2
     assert any("short answers" in v for v in mems.values())
-    assert journal.kv_get(next(iter(mems))) is not None
+    assert store.kv_get(next(iter(mems))) is not None

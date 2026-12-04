@@ -141,9 +141,9 @@ def test_builtin_list_read_safe_paths(tmp_path: Path) -> None:
 def test_memory_tools_read_kv(tmp_path) -> None:
     import sqlite3
 
-    from five.state.journal import Journal
+    from five.state.store import Store
 
-    store = Journal(sqlite3.connect(tmp_path / "five.db", check_same_thread=False))
+    store = Store(tmp_path / "state.db")
     store.kv_set("memory/t1/3/0", "the user prefers short answers")
     store.kv_set("memory/t1/3/1", "project lives in ~/projects/five")
     registry = ToolRegistry(tmp_path, store=store)

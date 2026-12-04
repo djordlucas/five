@@ -3,32 +3,34 @@
 Everything that happens is appended to one journal and readable by the model
 and the UI. Ported from nine's `internal/memory`.
 
-## Schema (one SQLite file, `<workspace>/.five/five.db`)
+## Two databases
 
-(The base implementation currently names it `chat.db`; it becomes `five.db`
-when the journal lands.) The DB runs in WAL mode with `busy_timeout=5000`, so
-the tick and in-flight job tasks can write concurrently.
+- **`<workspace>/.five/five.db` — the journal** (append-only `session_events`
+  only). WAL mode.
+- **`<workspace>/.five/state.db` — the state** (`src/five/state/store.py`):
+  chat `messages`, `kv` (memories, self-model keys), `approvals`, and the
+  `conversations`/`processes`/`goals`/`jobs` tables. WAL + `busy_timeout=5000`
+  so the tick and in-flight job tasks can write concurrently.
 
 ```sql
+-- five.db (journal)
 session_events(seq INTEGER PRIMARY KEY AUTOINCREMENT,  -- AUTOINCREMENT is load-bearing:
                agent_id TEXT NOT NULL,                  -- scrub deletes rows, plain rowid would reuse seqs
                turn INTEGER NOT NULL,
                span_id TEXT NOT NULL,                   -- spans make the journal a tree:
                parent_span_id TEXT,                     -- turn → llm call → tool call → http
-               type TEXT NOT NULL,                      -- see kinds below
+               type TEXT NOT NULL,
                ts TEXT NOT NULL,
                payload TEXT NOT NULL DEFAULT '{}')      -- JSON
 
-jobs(handle TEXT PRIMARY KEY, owner_id TEXT, state TEXT, progress TEXT,
-     output TEXT, spill_path TEXT, cursor TEXT, next_at TEXT, ...)
-processes(id TEXT PRIMARY KEY, definition TEXT,  -- config-owned: tool, args, schedule, on_events
-          state TEXT, cursor TEXT, next_at TEXT, failures INTEGER, ...)  -- run state: runtime-owned
+-- state.db (store)
+messages(id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, role TEXT, content TEXT, thinking TEXT, duration_ms INTEGER)
+kv(key TEXT PRIMARY KEY, value TEXT)              -- memories, self-model keys
+approvals(id TEXT PRIMARY KEY, tool TEXT, source TEXT, status TEXT, requested_at TEXT, decided_at TEXT, decided_by TEXT)
+conversations(id TEXT PRIMARY KEY, history TEXT, scratchpad TEXT, queued_messages TEXT)
+processes(id TEXT PRIMARY KEY, definition TEXT, state TEXT, cursor TEXT, next_at TEXT, failures INTEGER)
 goals(id TEXT PRIMARY KEY, description TEXT, status TEXT, parent_id TEXT)
-conversations(id TEXT PRIMARY KEY, history TEXT, scratchpad TEXT, queued_messages TEXT)  -- checkpoint
-approvals(id TEXT PRIMARY KEY, tool TEXT NOT NULL, source TEXT NOT NULL,  -- pending code activations
-          status TEXT NOT NULL,        -- pending | approved | refused
-          requested_at TEXT, decided_at TEXT, decided_by TEXT)
-kv(key TEXT PRIMARY KEY, value TEXT)              -- self-model keys, memories
+jobs(handle TEXT PRIMARY KEY, owner_id TEXT, state TEXT, progress TEXT, output TEXT, spill_path TEXT, cursor TEXT, next_at TEXT)
 ```
 
 **Spill store**: over-cap tool output lives as files at

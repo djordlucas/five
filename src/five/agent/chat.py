@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from ..config import Config
 from ..llm.client import Completion, Llm, Message
 from ..state.journal import Journal, utcnow as journal_now
+from ..state.store import Store
 from ..llm.queue import CallQueue
 from .loop import AgentLoop
 
@@ -59,27 +60,17 @@ class Agent:
     """The single agent: appends to the conversation and calls the model."""
 
     def __init__(self, cfg: Config, llm: Llm | None = None, queue: CallQueue | None = None,
-                 journal: Journal | None = None, loop: AgentLoop | None = None, system: str = SYSTEM) -> None:
+                 journal: Journal | None = None, store: Store | None = None,
+                 loop: AgentLoop | None = None, system: str = SYSTEM) -> None:
         self.cfg = cfg
         self.system = system
         self.llm = llm or Llm(cfg)
         self.queue = queue
         self.journal = journal
+        self.store = store or Store(cfg.state_db)
         self.loop = loop
         self._turn_no = 0
-        cfg.home.mkdir(parents=True, exist_ok=True)
-        self._db = sqlite3.connect(cfg.db, check_same_thread=False)
-        self._db.row_factory = sqlite3.Row
-        self._db.execute(
-            "CREATE TABLE IF NOT EXISTS messages ("
-            " id INTEGER PRIMARY KEY AUTOINCREMENT,"
-            " at TEXT NOT NULL,"
-            " role TEXT NOT NULL,"
-            " content TEXT NOT NULL,"
-            " thinking TEXT,"
-            " duration_ms INTEGER)"
-        )
-        self._db.commit()
+        self._db = self.store.conn
         self._write = threading.Lock()
         self._turn = asyncio.Lock()
         self.busy = False

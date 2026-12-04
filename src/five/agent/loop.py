@@ -22,6 +22,7 @@ from ..context import (
 from ..llm.client import Completion, Llm, Message, ToolCall
 from ..llm.queue import CallQueue
 from ..state.journal import Journal
+from ..state.store import Store
 from ..tools.dispatch import Dispatcher
 
 # A turn with an empty answer is redrawn at most this many times; the fallback
@@ -62,12 +63,13 @@ def _split_memories(text: str) -> tuple[str, list[str]]:
 
 class AgentLoop:
     def __init__(self, llm: Llm, queue: CallQueue, dispatcher: Dispatcher,
-                 journal: Journal | None = None, max_steps: int = 12,
+                 journal: Journal | None = None, store: Store | None = None, max_steps: int = 12,
                  window_tokens: int = 16384, run_id: str = "turn") -> None:
         self.llm = llm
         self.queue = queue
         self.dispatcher = dispatcher
         self.journal = journal
+        self.store = store
         self.max_steps = max_steps
         self.run_id = run_id
         self.builder = Builder(window_tokens)
@@ -172,11 +174,12 @@ class AgentLoop:
         new_summary, memories = _split_memories(res.content)
         if summary:
             new_summary = (summary + "\n" + new_summary).strip()
-        if memories and self.journal:
+        if memories and self.store:
             for i, fact in enumerate(memories):
-                self.journal.kv_set(f"memory/{self.run_id}/{cut}/{i}", fact)
-            self.journal.append("five", 0, f"{self.run_id}:memories", "memory_saved",
-                                {"count": len(memories), "facts": memories}, parent_span_id=self.run_id)
+                self.store.kv_set(f"memory/{self.run_id}/{cut}/{i}", fact)
+            if self.journal:
+                self.journal.append("five", 0, f"{self.run_id}:memories", "memory_saved",
+                                    {"count": len(memories), "facts": memories}, parent_span_id=self.run_id)
         if self.journal:
             self.journal.append("five", 0, f"{self.run_id}:compact", "context_update",
                                 {"compacted": cut, "summaryTokens": res.completion_tokens},
