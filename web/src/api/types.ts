@@ -49,3 +49,16 @@ export interface ChatPage {
 export interface ErrorBody {
   error: { message: string };
 }
+
+export interface Approval {
+  id: string;
+  tool: string;
+  status: string;
+  requested_at: string;
+  decided_at: string | null;
+  decided_by: string | null;
+}
+
+export interface ApprovalsPage {
+  approvals: Approval[];
+}

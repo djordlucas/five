@@ -51,7 +51,7 @@ def _builtin_memory_search(args: dict, workspace: Path, store) -> str:
     return "\n".join(lines) or "(no matching memories)"
 
 
-def _builtin_list_files(args: dict, workspace: Path, store=None) -> str:
+def _builtin_list_files(args: dict, workspace: Path, store=None, ctx=None) -> str:
     rel = args.get("path", "")
     p = safe_workspace_path(workspace, rel) if rel else workspace
     if not p.is_dir():
@@ -64,7 +64,7 @@ def _builtin_list_files(args: dict, workspace: Path, store=None) -> str:
     return "\n".join(out[:500]) or "(empty)"
 
 
-def _builtin_read_file(args: dict, workspace: Path, store=None) -> str:
+def _builtin_read_file(args: dict, workspace: Path, store=None, ctx=None) -> str:
     rel = args.get("path", "")
     if not rel:
         raise ValueError("path is required")
@@ -78,7 +78,7 @@ def _builtin_read_file(args: dict, workspace: Path, store=None) -> str:
     return "\n".join(lines[:limit]) + (f"\n… ({len(lines) - limit} more lines)" if len(lines) > limit else "")
 
 
-async def _builtin_fetch_url(args: dict, workspace: Path, store=None) -> str:
+async def _builtin_fetch_url(args: dict, workspace: Path, store=None, ctx=None) -> str:
     url = args.get("url", "")
     if not url.startswith(("http://", "https://")):
         raise ValueError("url must be http(s)")
@@ -86,6 +86,13 @@ async def _builtin_fetch_url(args: dict, workspace: Path, store=None) -> str:
         res = await client.get(url, headers={"user-agent": "five/0.1"})
         res.raise_for_status()
         return res.text[:20000]
+
+
+async def _builtin_define_tool(args: dict, workspace: Path, store=None, ctx=None) -> str:
+    """Stage + trial a new tool; a human approves it before it goes live."""
+    if ctx is None or getattr(ctx, "selfmod", None) is None:
+        raise ValueError("self-modification is not wired")
+    return await ctx.selfmod.define_tool(args)
 
 
 BUILTINS: dict[str, tuple[ToolSpec, object]] = {
@@ -98,6 +105,15 @@ BUILTINS: dict[str, tuple[ToolSpec, object]] = {
         ToolSpec("memory_search", "Search durable memories and facts by text.",
                  {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}),
         _builtin_memory_search,
+    ),
+    "define_tool": (
+        ToolSpec("define_tool", "Define a new tool (Python source + manifest). It is trialed in a workspace copy, then needs human approval before it is callable.",
+                 {"type": "object",
+                  "properties": {"name": {"type": "string"}, "source": {"type": "string"},
+                                 "description": {"type": "string"}, "test_input": {"type": "object"},
+                                 "requirements": {"type": "string"}},
+                  "required": ["name", "source"]}),
+        _builtin_define_tool,
     ),
     "list_files": (
         ToolSpec("list_files", "List workspace files under a path (dotfiles and .five are hidden).",
@@ -121,7 +137,8 @@ BUILTINS: dict[str, tuple[ToolSpec, object]] = {
 @dataclass
 class ToolRegistry:
     workspace: Path
-    store: object | None = None  # Journal (kv access for the memory tools)
+    store: object | None = None  # Store (kv access for the memory tools)
+    selfmod: object | None = None  # SelfModification (define_tool)
     tools: dict[str, Tool] = field(default_factory=dict)
 
     def __post_init__(self) -> None:

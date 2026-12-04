@@ -88,6 +88,8 @@ JSON over HTTP; writes need `content-type: application/json`.
 | GET | `/api/v1/events?after=<seq>&limit=` | the journal since seq: `{events: [...], last}` — `turn_start`/`llm_response`/`turn_end`/`reset`, with usage on `llm_response` |
 | POST | `/api/v1/chat` | say `{text}` (at most 4000 characters); the model answers, then the whole conversation comes back |
 | POST | `/api/v1/reset` | start the conversation over |
+| GET | `/api/v1/approvals?status=pending` | pending tool activations (from `define_tool`) |
+| POST | `/api/v1/approvals/{id}` | decide one: `{decision: "approved"|"refused", by?}` — approved tools are hot-loaded |
 
 ## Layout
 

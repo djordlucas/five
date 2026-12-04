@@ -22,6 +22,8 @@ from ..llm.client import Llm
 from ..llm.queue import BudgetExceeded, CallQueue
 from ..agent.loop import AgentLoop
 from ..tools.dispatch import Dispatcher
+from ..tools.executor import LocalExecutor, PodmanExecutor
+from ..tools.selfmod import SelfModification
 from ..tools.registry import ToolRegistry
 
 
@@ -62,13 +64,19 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
     store = Store(cfg.state_db)
     if agent is not None and agent.journal is None:
         agent.journal = journal
+    _selfmod = None
     if agent is None:
         llm = Llm(cfg)
         registry = ToolRegistry(cfg.workspace, store=store)
-        dispatcher = Dispatcher(registry, cfg.workspace, cfg.tool_slots)
+        executor = PodmanExecutor() if cfg.tool_executor == "podman" else LocalExecutor()
+        dispatcher = Dispatcher(registry, cfg.workspace, cfg.tool_slots, executor)
+        selfmod = SelfModification(cfg.workspace, store, journal, executor, registry)
+        registry.selfmod = selfmod
+        _selfmod = selfmod
         loop = AgentLoop(llm, queue, dispatcher, journal, store, max_steps=cfg.max_steps, window_tokens=cfg.context_tokens)
         agent = Agent(cfg, llm, queue, journal, store, loop)
     app = FastAPI(title="five")
+    app.state.selfmod = _selfmod
 
     origins = [o.strip() for o in cfg.cors_origins.split(",") if o.strip()]
     app.add_middleware(
@@ -129,6 +137,21 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
     async def chat_say(body: SayIn) -> ChatPage:
         await agent.say_async(body.text)
         return page()
+
+    @app.get("/api/v1/approvals")
+    def approvals_list(status: str = "pending") -> dict:
+        selfmod = getattr(app.state, "selfmod", None)
+        return {"approvals": selfmod.pending() if selfmod else []}
+
+    @app.post("/api/v1/approvals/{approval_id}")
+    async def approvals_decide(approval_id: str, body: dict) -> dict:
+        selfmod = getattr(app.state, "selfmod", None)
+        if selfmod is None:
+            raise ValueError("self-modification is not wired")
+        try:
+            return await selfmod.decide(approval_id, str(body.get("decision", "")), str(body.get("by", "person")))
+        except Exception as err:
+            return JSONResponse(status_code=404, content={"error": {"message": str(err)}})
 
     @app.get("/api/v1/events")
     def events(after: int = 0, limit: int = 500) -> dict:
