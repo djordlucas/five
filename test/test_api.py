@@ -42,7 +42,7 @@ def make_config(tmp_path: Path) -> Config:
         tool_executor="local",
         workspace=tmp_path,
         home=tmp_path / ".five",
-        db=tmp_path / ".five" / "five.db",
+        db=tmp_path / ".five" / "journal.db",
         state_db=tmp_path / ".five" / "state.db",
         api_addr="127.0.0.1:5555",
         cors_origins="http://localhost:5173",
@@ -124,7 +124,7 @@ def test_config_backends_and_defaults(tmp_path: Path) -> None:
     assert c.endpoint == "http://localhost:8080"
     assert c.llm_slots == 4 and c.tool_slots == 4 and c.max_steps == 12 and c.tick_ms == 1000
     assert c.token_budget_per_run == 0
-    assert c.db == tmp_path / ".five" / "five.db"
+    assert c.db == tmp_path / ".five" / "journal.db"
     assert "*" not in c.cors_origins
 
     m = load_config({"FIVE_BACKEND": "mistral", "MISTRAL_API_KEY": "k", "FIVE_MODEL": "mistral-small"})

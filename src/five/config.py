@@ -53,7 +53,7 @@ class Config:
     workspace: Path
     # Five's own data: <workspace>/.five — the database.
     home: Path
-    # The journal database (append-only events): <home>/five.db.
+    # The journal database (append-only events): <home>/journal.db.
     db: Path
     # The state database (messages, kv, approvals, …): <home>/state.db.
     state_db: Path
@@ -114,7 +114,7 @@ def load_config(env: dict[str, str] | None = None) -> Config:
         tool_executor=executor,
         workspace=workspace,
         home=home,
-        db=home / "five.db",
+        db=home / "journal.db",
         state_db=home / "state.db",
         api_addr=api_addr,
         cors_origins=env.get("FIVE_CORS_ORIGINS") or CORS_ORIGINS,
