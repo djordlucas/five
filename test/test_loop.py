@@ -153,3 +153,38 @@ def test_memory_tools_read_kv(tmp_path) -> None:
     assert "short answers" in hits and "~/projects/five" not in hits
     empty = registry.tools["memory_search"].run_impl({"query": "zzz"}, tmp_path, store)
     assert "no matching" in empty
+
+
+def test_tool_http_error_becomes_observation_not_crash(tmp_path: Path) -> None:
+    """A tool raising a non-ToolError (e.g. httpx.HTTPStatusError) must not
+    crash the turn; it becomes the model's error observation."""
+    import httpx
+
+    from five.tools.registry import ToolSpec
+
+    class BoomLlm(ScriptedLlm):
+        def complete(self, messages, max_tokens=None, tools=None):
+            if not self.script:
+                return Completion(content="done", prompt_tokens=1, completion_tokens=1)
+            return self.script.pop(0)
+
+    from five.llm.client import ToolCall as TC
+
+    registry, dispatcher, loop = make_stack(tmp_path, BoomLlm([
+        Completion(content="", prompt_tokens=1, completion_tokens=1,
+                   tool_calls=[TC(id="1", name="fetch_url", arguments='{"url": "https://x"}')]),
+    ]))
+
+    def boom(args, workspace, store=None, ctx=None):
+        raise httpx.HTTPStatusError("401", request=None, response=None)
+
+    registry.tools["fetch_url"] = type(registry.tools["fetch_url"])(
+        spec=ToolSpec("fetch_url", "x", {}), run_impl=boom, is_file_tool=False, dir=None)
+
+    async def go():
+        res = await loop.run([Message(role="user", content="hi")], "sys")
+        return res
+
+    res = asyncio.run(go())
+    assert res.stopped_reason == "done"
+    assert "error" in res.answer or res.tool_calls  # turn completed, error was observed

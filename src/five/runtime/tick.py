@@ -238,7 +238,13 @@ class Ticker:
         try:
             if self.agent.loop is not None:
                 self.agent.loop.run_id = f"pursue-{pid}"
-                result = await self.agent.loop.run([], self.agent.system)
+                # Empty history, but MLX refuses a request with no user
+                # message, so the goal itself is the user turn.
+                result = await self.agent.loop.run(
+                    [Message(role="user", content=f"Pursue your goal: {proc.get('goal', pid)}. "
+                                                  "Check the workspace and journal; act if there is something to do.")],
+                    self.agent.system,
+                )
                 read_only = not result.tool_calls
             else:
                 reply = await asyncio.to_thread(

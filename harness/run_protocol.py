@@ -35,7 +35,7 @@ Research seeds: {seeds}
 
 DEFAULT_FEEDS = [
     "https://hnrss.org/frontpage",
-    "https://www.reuters.com/world/",
+    "https://hn.algolia.com/api/v1/search?query=ai&hitsPerPage=20",
 ]
 DEFAULT_SEEDS = [
     "What is the current state of the war in Ukraine?",
@@ -99,9 +99,13 @@ def main() -> None:
     api(args.api, "POST", "/api/v1/reset")
     api(args.api, "POST", "/api/v1/goals",
         {"id": "news-desk", "description": f"cover the news desk for {args.minutes} minutes with verified claims only"})
-    api(args.api, "POST", "/api/v1/chat", {"text": KICKOFF.format(
-        minutes=args.minutes, feeds="\n".join(f"- {f}" for f in DEFAULT_FEEDS),
-        seeds="\n".join(f"- {s}" for s in DEFAULT_SEEDS))})
+    try:
+        api(args.api, "POST", "/api/v1/chat", {"text": KICKOFF.format(
+            minutes=args.minutes, feeds="\n".join(f"- {f}" for f in DEFAULT_FEEDS),
+            seeds="\n".join(f"- {s}" for s in DEFAULT_SEEDS))})
+    except Exception as err:
+        print(f"kickoff failed: {err}")
+        raise SystemExit(1)
     print(f"news desk running for {args.minutes} min …")
     time.sleep(args.minutes * 60)
     metrics = collect_metrics(Path(args.workspace).resolve(), args.api)
