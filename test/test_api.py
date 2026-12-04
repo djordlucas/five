@@ -33,6 +33,7 @@ def make_config(tmp_path: Path) -> Config:
         mistral_api_key="",
         think=False,
         max_tokens=128,
+        context_tokens=16384,
         llm_slots=4,
         tool_slots=4,
         max_steps=12,

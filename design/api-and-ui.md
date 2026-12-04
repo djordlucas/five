@@ -51,6 +51,7 @@ the UI clears its view and keeps following from the new `lastSeq`.
 | `FIVE_MLX_ENDPOINT` | `http://localhost:8080` (podman: `http://host.containers.internal:8080`) | MLX's server |
 | `MISTRAL_API_KEY` | — | Mistral API key; env only, never logged, never passed to tool containers |
 | `FIVE_MAX_TOKENS` | `8192` | per-call reply limit |
+| `FIVE_CONTEXT_TOKENS` | `16384` | context window budget per model call |
 | `FIVE_THINK` | `off` | thinking models think before replying |
 | `FIVE_LLM_SLOTS` | `4` | model calls in flight at once (match the server's concurrency) |
 | `FIVE_TOOL_SLOTS` | `4` | tool calls in parallel per turn |

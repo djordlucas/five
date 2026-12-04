@@ -64,7 +64,7 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
         llm = Llm(cfg)
         registry = ToolRegistry(cfg.workspace)
         dispatcher = Dispatcher(registry, cfg.workspace, cfg.tool_slots)
-        loop = AgentLoop(llm, queue, dispatcher, journal, max_steps=cfg.max_steps)
+        loop = AgentLoop(llm, queue, dispatcher, journal, max_steps=cfg.max_steps, window_tokens=cfg.context_tokens)
         agent = Agent(cfg, llm, queue, journal, loop)
     app = FastAPI(title="five")
 
