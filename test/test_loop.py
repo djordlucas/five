@@ -127,12 +127,29 @@ def test_builtin_list_read_safe_paths(tmp_path: Path) -> None:
     (tmp_path / ".five" / "x").mkdir(parents=True)
     (tmp_path / ".five" / "x" / "secret").write_text("s")
     registry = ToolRegistry(tmp_path)
-    listing = registry.tools["list_files"].run_impl({"path": ""}, tmp_path)
+    listing = registry.tools["list_files"].run_impl({"path": ""}, tmp_path, None)
     assert "a.txt" in listing and "secret" not in listing
-    content = registry.tools["read_file"].run_impl({"path": "a.txt"}, tmp_path)
+    content = registry.tools["read_file"].run_impl({"path": "a.txt"}, tmp_path, None)
     assert content == "A"
     try:
-        registry.tools["read_file"].run_impl({"path": "../outside"}, tmp_path)
+        registry.tools["read_file"].run_impl({"path": "../outside"}, tmp_path, None)
         raise AssertionError("expected ValueError")
     except ValueError:
         pass
+
+
+def test_memory_tools_read_kv(tmp_path) -> None:
+    import sqlite3
+
+    from five.state.journal import Journal
+
+    store = Journal(sqlite3.connect(tmp_path / "five.db", check_same_thread=False))
+    store.kv_set("memory/t1/3/0", "the user prefers short answers")
+    store.kv_set("memory/t1/3/1", "project lives in ~/projects/five")
+    registry = ToolRegistry(tmp_path, store=store)
+    listing = registry.tools["memory_list"].run_impl({}, tmp_path, store)
+    assert "short answers" in listing and "~/projects/five" in listing
+    hits = registry.tools["memory_search"].run_impl({"query": "prefers"}, tmp_path, store)
+    assert "short answers" in hits and "~/projects/five" not in hits
+    empty = registry.tools["memory_search"].run_impl({"query": "zzz"}, tmp_path, store)
+    assert "no matching" in empty

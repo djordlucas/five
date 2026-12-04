@@ -62,7 +62,7 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
         agent.journal = journal
     if agent is None:
         llm = Llm(cfg)
-        registry = ToolRegistry(cfg.workspace)
+        registry = ToolRegistry(cfg.workspace, store=journal)
         dispatcher = Dispatcher(registry, cfg.workspace, cfg.tool_slots)
         loop = AgentLoop(llm, queue, dispatcher, journal, max_steps=cfg.max_steps, window_tokens=cfg.context_tokens)
         agent = Agent(cfg, llm, queue, journal, loop)
