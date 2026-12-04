@@ -181,3 +181,33 @@ def test_journal_events_and_reset(tmp_path: Path) -> None:
         ev2 = c.get("/api/v1/events?after=0").json()
         assert [e["type"] for e in ev2["events"]][-1] == "reset"
         assert ev2["last"] > ev["last"]
+
+
+def test_pause_resume_and_state(tmp_path: Path) -> None:
+    with make_client(tmp_path) as c:
+        assert c.get("/api/v1/status").json()["state"] == "idle"
+        assert c.post("/api/v1/pause").json()["state"] == "paused"
+        assert c.get("/api/v1/status").json()["state"] == "paused"
+        # The chat keeps answering while paused (old five's pause semantics).
+        page = c.post("/api/v1/chat", json={"text": "hi"}).json()
+        assert page["messages"][-1]["content"] == "five heard: hi"
+        assert c.post("/api/v1/resume").json()["state"] == "idle"
+
+
+def test_goals_and_processes_endpoints(tmp_path: Path) -> None:
+    with make_client(tmp_path) as c:
+        assert c.get("/api/v1/goals").json()["goals"] == []
+        r = c.post("/api/v1/goals", json={"description": "cover the news desk", "id": "g1"})
+        assert r.status_code == 200 and r.json()["id"] == "g1"
+        assert [g["id"] for g in c.get("/api/v1/goals").json()["goals"]] == ["g1"]
+        assert c.post("/api/v1/goals", json={"description": "  "}).status_code == 400
+        assert c.get("/api/v1/processes").json()["processes"] == []
+
+
+def test_chat_queues_while_agent_busy(tmp_path: Path) -> None:
+    with make_client(tmp_path) as c:
+        agent = c.app.state.ticker.agent
+        agent.busy = True
+        page = c.post("/api/v1/chat", json={"text": "later"}).json()
+        assert page["messages"] == []  # queued, not answered yet
+        agent.busy = False

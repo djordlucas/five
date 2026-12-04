@@ -86,8 +86,13 @@ JSON over HTTP; writes need `content-type: application/json`.
 | GET | `/api/v1/status` | `{backend, model, endpoint, think, workspace, busy, state, lastSeq}` |
 | GET | `/api/v1/chat` | the conversation: `{messages: [{id, at, role, content, thinking?, durationMs?}]}` |
 | GET | `/api/v1/events?after=<seq>&limit=` | the journal since seq: `{events: [...], last}` — `turn_start`/`llm_response`/`turn_end`/`reset`, with usage on `llm_response` |
-| POST | `/api/v1/chat` | say `{text}` (at most 4000 characters); the model answers, then the whole conversation comes back |
+| POST | `/api/v1/chat` | say `{text}` (at most 4000 characters); the model answers, then the whole conversation comes back. While a turn is busy the message is queued and the tick answers it next |
 | POST | `/api/v1/reset` | start the conversation over |
+| POST | `/api/v1/pause` | stop the tick from starting work (chat still answers); `state` becomes `paused` |
+| POST | `/api/v1/resume` | lift the pause |
+| GET | `/api/v1/processes` | the scheduled processes: `{processes: [{id, kind, state, nextAt, failures, …}]}` |
+| GET | `/api/v1/goals` | the goals: `{goals: [{id, description, status, parentId?}]}` |
+| POST | `/api/v1/goals` | create one: `{id?, description}` — the tick gives each active goal a `pursue` process (id = goal id) |
 | GET | `/api/v1/approvals?status=pending` | pending tool activations (from `define_tool`) |
 | POST | `/api/v1/approvals/{id}` | decide one: `{decision: "approved"|"refused", by?}` — approved tools are hot-loaded |
 

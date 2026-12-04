@@ -42,6 +42,10 @@ class LocalExecutor:
             raise ToolError((err or b"").decode(errors="replace").strip()[-2000:] or f"exit {proc.returncode}")
         return out.decode(errors="replace")
 
+    async def reap_orphans(self) -> int:
+        """No containers in local mode."""
+        return 0
+
 
 # Where the rootless podman socket is mounted inside the five container.
 PODMAN_SOCKET_ENV = "PODMAN_SOCKET"
@@ -97,6 +101,7 @@ class PodmanExecutor:
         tag = f"five-tool-{tool_dir.name}:latest"
         proc = await asyncio.create_subprocess_exec(
             *self._podman, "run", "--rm",
+            "--label", "five.tool=true",
             "--network", "none",
             "--read-only",
             "--memory", "512m", "--cpus", "1",
@@ -115,3 +120,24 @@ class PodmanExecutor:
         if proc.returncode != 0:
             raise ToolError((err or b"").decode(errors="replace").strip()[-2000:] or f"exit {proc.returncode}")
         return out.decode(errors="replace")
+
+    async def reap_orphans(self) -> int:
+        """Remove exited five tool containers — e.g. whose turn was cancelled
+        mid-run, so `--rm` never got to clean up. Returns how many were removed."""
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *self._podman, "ps", "-a", "-q",
+                "--filter", "label=five.tool=true", "--filter", "status=exited",
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+            )
+            out, _ = await proc.communicate()
+            ids = [line for line in out.decode(errors="replace").split() if line]
+            for cid in ids:
+                await asyncio.create_subprocess_exec(
+                    *self._podman, "rm", "-f", cid,
+                    stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+                )
+            return len(ids)
+        except Exception:
+            # Reaping is best-effort: podman being down must not break the tick.
+            return 0
