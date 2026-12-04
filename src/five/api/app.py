@@ -25,6 +25,7 @@ from ..tools.dispatch import Dispatcher
 from ..tools.executor import LocalExecutor, PodmanExecutor
 from ..tools.selfmod import SelfModification
 from ..tools.registry import ToolRegistry
+from ..runtime.tick import Ticker
 
 
 class Status(BaseModel):
@@ -34,7 +35,7 @@ class Status(BaseModel):
     think: bool
     workspace: str
     busy: bool
-    state: str  # "running" | "idle" (paused lands with the tick)
+    state: str  # "running" | "idle" | "paused"
     lastSeq: int
 
 
@@ -65,6 +66,7 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
     if agent is not None and agent.journal is None:
         agent.journal = journal
     _selfmod = None
+    executor = None
     if agent is None:
         llm = Llm(cfg)
         registry = ToolRegistry(cfg.workspace, store=store)
@@ -75,8 +77,19 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
         _selfmod = selfmod
         loop = AgentLoop(llm, queue, dispatcher, journal, store, max_steps=cfg.max_steps, window_tokens=cfg.context_tokens)
         agent = Agent(cfg, llm, queue, journal, store, loop)
-    app = FastAPI(title="five")
+    ticker = Ticker(cfg, agent, store, journal, executor)
+
+    from contextlib import asynccontextmanager
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        ticker.start()
+        yield
+        await ticker.stop()
+
+    app = FastAPI(title="five", lifespan=lifespan)
     app.state.selfmod = _selfmod
+    app.state.ticker = ticker
 
     origins = [o.strip() for o in cfg.cors_origins.split(",") if o.strip()]
     app.add_middleware(
@@ -125,7 +138,7 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
             think=cfg.think,
             workspace=str(cfg.workspace),
             busy=agent.busy,
-            state="running" if agent.busy else "idle",
+            state=ticker.state,
             lastSeq=journal.last_seq(),
         )
 
@@ -135,8 +148,38 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
 
     @app.post("/api/v1/chat")
     async def chat_say(body: SayIn) -> ChatPage:
+        if agent.busy:
+            # A turn is in flight: queue the message; the tick runs it next.
+            store.queued_add(body.text)
+            return page()
         await agent.say_async(body.text)
         return page()
+
+    @app.post("/api/v1/pause")
+    def pause() -> dict:
+        ticker.pause()
+        return {"state": ticker.state}
+
+    @app.post("/api/v1/resume")
+    def resume() -> dict:
+        ticker.resume()
+        return {"state": ticker.state}
+
+    @app.get("/api/v1/processes")
+    def processes_list() -> dict:
+        return {"processes": store.processes_list()}
+
+    @app.get("/api/v1/goals")
+    def goals_list() -> dict:
+        return {"goals": store.goals_list()}
+
+    @app.post("/api/v1/goals")
+    def goals_create(body: dict) -> dict:
+        description = str(body.get("description", "")).strip()
+        if not description:
+            raise ValueError("description must be a non-empty string")
+        gid = str(body.get("id", "")).strip() or f"goal-{journal.last_seq() + 1}"
+        return store.goal_create(gid, description)
 
     @app.get("/api/v1/approvals")
     def approvals_list(status: str = "pending") -> dict:

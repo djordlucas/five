@@ -125,7 +125,108 @@ class Store:
             self.conn.commit()
 
 
+
+    # -- processes / goals / jobs / queued messages --
+
+    def process_upsert(self, pid: str, definition: dict) -> None:
+        import json as _json
+
+        with self._write:
+            self.conn.execute(
+                "INSERT INTO processes (id, definition, state, next_at) VALUES (?, ?, 'stopped', ?)"
+                " ON CONFLICT(id) DO UPDATE SET definition=excluded.definition",
+                (pid, _json.dumps(definition), _now()),
+            )
+            self.conn.commit()
+
+    def process_start(self, pid: str, next_at: str) -> None:
+        with self._write:
+            self.conn.execute("UPDATE processes SET state='running', next_at=? WHERE id=?", (next_at, pid))
+            self.conn.commit()
+
+    def process_finish(self, pid: str, ok: bool, next_at: str, failures: int = 0) -> None:
+        """`failures` is the caller-computed streak (e.g. consecutive read-only
+        pursue turns); it is stored as-is, not derived here."""
+        with self._write:
+            self.conn.execute(
+                "UPDATE processes SET state=?, next_at=?, failures=? WHERE id=?",
+                ("done" if ok else "failed", next_at, failures, pid),
+            )
+            self.conn.commit()
+
+    def processes_due(self) -> list[dict]:
+        import json as _json
+
+        rows = self.conn.execute(
+            "SELECT id, definition, state, next_at FROM processes WHERE state != 'stopped' AND next_at <= ?",
+            (_now(),),
+        ).fetchall()
+        return [{"id": r[0], **_json.loads(r[1]), "state": r[2], "next_at": r[3]} for r in rows]
+
+    def processes_list(self) -> list[dict]:
+        import json as _json
+
+        rows = self.conn.execute("SELECT id, definition, state, next_at, failures FROM processes").fetchall()
+        return [{"id": r[0], **_json.loads(r[1]), "state": r[2], "next_at": r[3], "failures": r[4]} for r in rows]
+
+    def process_set_stopped(self, pid: str) -> None:
+        with self._write:
+            self.conn.execute("UPDATE processes SET state='stopped' WHERE id=?", (pid,))
+            self.conn.commit()
+
+    def goal_create(self, gid: str, description: str, parent_id: str | None = None) -> dict:
+        with self._write:
+            self.conn.execute(
+                "INSERT INTO goals (id, description, status, parent_id) VALUES (?, ?, 'active', ?)",
+                (gid, description, parent_id),
+            )
+            self.conn.commit()
+        return {"id": gid, "description": description, "status": "active"}
+
+    def goals_list(self) -> list[dict]:
+        rows = self.conn.execute("SELECT id, description, status, parent_id FROM goals ORDER BY rowid").fetchall()
+        return [dict(r) for r in rows]
+
+    def goal_set_status(self, gid: str, status: str) -> None:
+        with self._write:
+            self.conn.execute("UPDATE goals SET status=? WHERE id=?", (status, gid))
+            self.conn.commit()
+
+    # queued chat messages (the single conversation row)
+
+    def queued_add(self, text: str) -> None:
+        import json as _json
+
+        with self._write:
+            row = self.conn.execute("SELECT queued_messages FROM conversations WHERE id='chat'").fetchone()
+            q = _json.loads(row[0]) if row else []
+            q.append({"at": _now(), "text": text})
+            self.conn.execute(
+                "INSERT INTO conversations (id, queued_messages) VALUES ('chat', ?)"
+                " ON CONFLICT(id) DO UPDATE SET queued_messages=excluded.queued_messages",
+                (_json.dumps(q),),
+            )
+            self.conn.commit()
+
+    def queued_take(self) -> list[dict]:
+        import json as _json
+
+        with self._write:
+            row = self.conn.execute("SELECT queued_messages FROM conversations WHERE id='chat'").fetchone()
+            q = _json.loads(row[0]) if row else []
+            self.conn.execute("UPDATE conversations SET queued_messages='[]' WHERE id='chat'")
+            self.conn.commit()
+        return q
+
+    def queued_count(self) -> int:
+        import json as _json
+
+        row = self.conn.execute("SELECT queued_messages FROM conversations WHERE id='chat'").fetchone()
+        return len(_json.loads(row[0])) if row else 0
+
+
 def _now() -> str:
     from .journal import utcnow
 
     return utcnow()
+
