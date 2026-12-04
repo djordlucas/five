@@ -28,7 +28,10 @@ from ..tools.dispatch import Dispatcher
 # (built from tool errors) is returned but NOT appended to history.
 MAX_EMPTY_ANSWER_RETRIES = 2
 
-SUMMARIZE_SYSTEM = "Summarize the conversation so far in a few short paragraphs. Keep every fact, decision, file path and tool outcome; drop chatter."
+SUMMARIZE_SYSTEM = """Summarize the conversation so far in a few short paragraphs. Keep every fact, decision, file path and tool outcome; drop chatter.
+Then a section exactly titled "## Memories and facts" with one durable memory or fact per line, each starting with "- ". These are persisted beyond this conversation (kv store) — write only things that must be remembered later: facts learned, decisions made, user preferences, file locations of important work. No chatter, no restating the summary."""
+
+MEMORIES_MARKER = "## Memories and facts"
 
 
 @dataclass
@@ -46,6 +49,15 @@ class TurnResult:
     tool_calls: list[ToolCall] = field(default_factory=list)
     steps: int = 0
     stopped_reason: str = "done"  # done | max_steps | repeat
+
+
+def _split_memories(text: str) -> tuple[str, list[str]]:
+    """Split a compaction reply into (summary, durable memories)."""
+    if MEMORIES_MARKER in text:
+        summary, _, mem = text.partition(MEMORIES_MARKER)
+        facts = [line[2:].strip() for line in mem.splitlines() if line.strip().startswith("- ")]
+        return summary.strip(), [f for f in facts if f]
+    return text.strip(), []
 
 
 class AgentLoop:
@@ -157,7 +169,14 @@ class AgentLoop:
                                       [Message(role="system", content=SUMMARIZE_SYSTEM), *prev, *chunk],
                                       max_tokens=cap),
         )
-        new_summary = (summary + "\n" + res.content).strip() if summary else res.content
+        new_summary, memories = _split_memories(res.content)
+        if summary:
+            new_summary = (summary + "\n" + new_summary).strip()
+        if memories and self.journal:
+            for i, fact in enumerate(memories):
+                self.journal.kv_set(f"memory/{self.run_id}/{cut}/{i}", fact)
+            self.journal.append("five", 0, f"{self.run_id}:memories", "memory_saved",
+                                {"count": len(memories), "facts": memories}, parent_span_id=self.run_id)
         if self.journal:
             self.journal.append("five", 0, f"{self.run_id}:compact", "context_update",
                                 {"compacted": cut, "summaryTokens": res.completion_tokens},
