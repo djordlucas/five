@@ -16,6 +16,8 @@ services:
     image: five:latest
     volumes:
       - ./workspace:/workspace
+      # rootless podman socket for the tool executor (macOS: the podman machine socket)
+      - "${PODMAN_SOCKET:-$HOME/.local/share/containers/podman/machine/podman.sock}:/run/podman/podman.sock"
     env_file:
       - path: .env
         required: false

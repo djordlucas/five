@@ -105,7 +105,7 @@ class Dispatcher:
         if tool.is_file_tool:
             assert tool.dir is not None
             return await self.executor.run(tool.dir, args, self.workspace)
-        result = tool.run_impl(args, self.workspace, self.store)
+        result = tool.run_impl(args, self.workspace, self.store, self.registry)
         if asyncio.iscoroutine(result):
             result = await result
         return str(result)

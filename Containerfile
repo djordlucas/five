@@ -28,6 +28,10 @@ ENV FIVE_WORKSPACE=/workspace
 CMD ["bash"]
 
 FROM base AS runtime
+# podman CLI for the tool executor (talks to the mounted rootless socket)
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends podman \
+ && rm -rf /var/lib/apt/lists/*
 COPY --from=deps /app/.venv .venv
 COPY pyproject.toml uv.lock ./
 COPY src src

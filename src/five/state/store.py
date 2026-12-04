@@ -92,3 +92,40 @@ class Store:
     def kv_list(self, prefix: str = "") -> dict[str, str]:
         rows = self.conn.execute("SELECT key, value FROM kv WHERE key LIKE ?", (prefix + "%",)).fetchall()
         return {r[0]: r[1] for r in rows}
+
+    # -- approvals --
+
+    def approvals_create(self, approval_id: str, tool: str, source: str, manifest: dict) -> None:
+        import json as _json
+
+        with self._write:
+            self.conn.execute(
+                "INSERT INTO approvals (id, tool, source, status, requested_at) VALUES (?, ?, ?, 'pending', ?)",
+                (approval_id, tool, _json.dumps({"source": source, "manifest": manifest}), _now()),
+            )
+            self.conn.commit()
+
+    def approvals_get(self, approval_id: str) -> dict | None:
+        row = self.conn.execute("SELECT * FROM approvals WHERE id = ?", (approval_id,)).fetchone()
+        return dict(row) if row else None
+
+    def approvals_list(self, status: str = "pending") -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT id, tool, status, requested_at, decided_at, decided_by FROM approvals WHERE status = ? ORDER BY requested_at",
+            (status,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def approvals_decide(self, approval_id: str, decision: str, by: str, at: str) -> None:
+        with self._write:
+            self.conn.execute(
+                "UPDATE approvals SET status = ?, decided_at = ?, decided_by = ? WHERE id = ? AND status = 'pending'",
+                (decision, at, by, approval_id),
+            )
+            self.conn.commit()
+
+
+def _now() -> str:
+    from .journal import utcnow
+
+    return utcnow()
