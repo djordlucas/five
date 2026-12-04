@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from ..agent.chat import Agent, MAX_MESSAGE_CHARS
 from ..config import Config, load_config
 from ..state.journal import Journal
+from ..state.store import Store
 from ..llm.client import Llm
 from ..llm.queue import BudgetExceeded, CallQueue
 from ..agent.loop import AgentLoop
@@ -58,14 +59,15 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
 
     cfg.home.mkdir(parents=True, exist_ok=True)
     journal = Journal(sqlite3.connect(cfg.db, check_same_thread=False))
+    store = Store(cfg.state_db)
     if agent is not None and agent.journal is None:
         agent.journal = journal
     if agent is None:
         llm = Llm(cfg)
-        registry = ToolRegistry(cfg.workspace, store=journal)
+        registry = ToolRegistry(cfg.workspace, store=store)
         dispatcher = Dispatcher(registry, cfg.workspace, cfg.tool_slots)
-        loop = AgentLoop(llm, queue, dispatcher, journal, max_steps=cfg.max_steps, window_tokens=cfg.context_tokens)
-        agent = Agent(cfg, llm, queue, journal, loop)
+        loop = AgentLoop(llm, queue, dispatcher, journal, store, max_steps=cfg.max_steps, window_tokens=cfg.context_tokens)
+        agent = Agent(cfg, llm, queue, journal, store, loop)
     app = FastAPI(title="five")
 
     origins = [o.strip() for o in cfg.cors_origins.split(",") if o.strip()]
