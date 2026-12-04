@@ -31,7 +31,27 @@ class Tool:
     dir: Path | None = None
 
 
-def _builtin_list_files(args: dict, workspace: Path) -> str:
+def _builtin_memory_list(args: dict, workspace: Path, store) -> str:
+    if store is None:
+        return "(no memory store)"
+    mems = store.kv_list("memory/")
+    limit = int(args.get("limit", 50))
+    lines = [f"- {k}: {v}" for k, v in list(mems.items())[:limit]]
+    return "\n".join(lines) + (f"\n… ({len(mems) - limit} more)" if len(mems) > limit else "") or "(no memories yet)"
+
+
+def _builtin_memory_search(args: dict, workspace: Path, store) -> str:
+    if store is None:
+        return "(no memory store)"
+    query = (args.get("query") or "").lower()
+    if not query:
+        raise ValueError("query is required")
+    hits = {k: v for k, v in store.kv_list("memory/").items() if query in k.lower() or query in v.lower()}
+    lines = [f"- {k}: {v}" for k, v in list(hits.items())[:50]]
+    return "\n".join(lines) or "(no matching memories)"
+
+
+def _builtin_list_files(args: dict, workspace: Path, store=None) -> str:
     rel = args.get("path", "")
     p = safe_workspace_path(workspace, rel) if rel else workspace
     if not p.is_dir():
@@ -44,7 +64,7 @@ def _builtin_list_files(args: dict, workspace: Path) -> str:
     return "\n".join(out[:500]) or "(empty)"
 
 
-def _builtin_read_file(args: dict, workspace: Path) -> str:
+def _builtin_read_file(args: dict, workspace: Path, store=None) -> str:
     rel = args.get("path", "")
     if not rel:
         raise ValueError("path is required")
@@ -58,7 +78,7 @@ def _builtin_read_file(args: dict, workspace: Path) -> str:
     return "\n".join(lines[:limit]) + (f"\n… ({len(lines) - limit} more lines)" if len(lines) > limit else "")
 
 
-async def _builtin_fetch_url(args: dict, workspace: Path) -> str:
+async def _builtin_fetch_url(args: dict, workspace: Path, store=None) -> str:
     url = args.get("url", "")
     if not url.startswith(("http://", "https://")):
         raise ValueError("url must be http(s)")
@@ -69,6 +89,16 @@ async def _builtin_fetch_url(args: dict, workspace: Path) -> str:
 
 
 BUILTINS: dict[str, tuple[ToolSpec, object]] = {
+    "memory_list": (
+        ToolSpec("memory_list", "List durable memories and facts persisted by compaction/reflection (most recent keys first).",
+                 {"type": "object", "properties": {"limit": {"type": "integer"}}, "required": []}),
+        _builtin_memory_list,
+    ),
+    "memory_search": (
+        ToolSpec("memory_search", "Search durable memories and facts by text.",
+                 {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}),
+        _builtin_memory_search,
+    ),
     "list_files": (
         ToolSpec("list_files", "List workspace files under a path (dotfiles and .five are hidden).",
                  {"type": "object", "properties": {"path": {"type": "string"}}, "required": []}),
@@ -91,6 +121,7 @@ BUILTINS: dict[str, tuple[ToolSpec, object]] = {
 @dataclass
 class ToolRegistry:
     workspace: Path
+    store: object | None = None  # Journal (kv access for the memory tools)
     tools: dict[str, Tool] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
