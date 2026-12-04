@@ -1,5 +1,5 @@
 """The state store: mutable state in its own database, `<workspace>/.five/state.db`,
-separate from the append-only journal (`five.db`). Chat messages, kv
+separate from the append-only journal (`journal.db`). Chat messages, kv
 (memories/self-model), approvals, and the future conversations/processes/
 goals/jobs tables live here. WAL mode, busy_timeout for concurrent writers.
 """
