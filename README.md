@@ -64,6 +64,7 @@ environment only; `.env.example` lists every variable:
 | `FIVE_MISTRAL_ENDPOINT` | `https://api.mistral.ai/v1` | Mistral's API |
 | `MISTRAL_API_KEY` | — | required for `mistral`; env only, never logged, never passed to tool containers |
 | `FIVE_MAX_TOKENS` | `8192` | a reply's token limit (the servers' own default is 512) |
+| `FIVE_CONTEXT_TOKENS` | `16384` | the context window budget per model call |
 | `FIVE_THINK` | `off` | let a thinking model think before replying |
 | `FIVE_LLM_SLOTS` | `4` | model calls in flight at once (match MLX's `--decode-concurrency`) |
 | `FIVE_TOOL_SLOTS` | `4` | tool calls in parallel per turn |
@@ -98,6 +99,7 @@ JSON over HTTP; writes need `content-type: application/json`.
 | `src/five/agent/` | the agent: chat conversation store + the ReAct loop (`loop.py`) |
 | `src/five/llm/` | the OpenAI-compatible client (mlx/mistral) and the call queue |
 | `src/five/state/` | the journal and the SQLite state in `<workspace>/.five/five.db` |
+| `src/five/context.py` | context management: token estimate + calibration, waterfall builder, trim, 90% warning, compaction at 75% |
 | `src/five/tools/` | the tool registry (hot-loaded `.five/tools/`), built-ins, dispatcher (parallel calls, retries, spill), `LocalExecutor` |
 | `web/` | the web UI (Preact + Vite), served separately |
 | `test/` | pytest, with the model stubbed — nothing calls a real model |

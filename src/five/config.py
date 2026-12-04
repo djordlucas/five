@@ -34,6 +34,8 @@ class Config:
     think: bool
     # The reply's token limit when the caller sets none; the servers' own default is 512.
     max_tokens: int
+    # The context window budget per model call, in tokens.
+    context_tokens: int
     # Model calls in flight at once (match the server's concurrency).
     llm_slots: int
     # Tool calls in parallel per turn.
@@ -101,6 +103,7 @@ def load_config(env: dict[str, str] | None = None) -> Config:
         mistral_api_key=mistral_api_key,
         think=flag(env.get("FIVE_THINK"), "FIVE_THINK"),
         max_tokens=int(env.get("FIVE_MAX_TOKENS") or "8192"),
+        context_tokens=positive(env.get("FIVE_CONTEXT_TOKENS"), 16384, "FIVE_CONTEXT_TOKENS"),
         llm_slots=positive(env.get("FIVE_LLM_SLOTS"), 4, "FIVE_LLM_SLOTS"),
         tool_slots=positive(env.get("FIVE_TOOL_SLOTS"), 4, "FIVE_TOOL_SLOTS"),
         max_steps=positive(env.get("FIVE_MAX_STEPS"), 12, "FIVE_MAX_STEPS"),

@@ -29,7 +29,7 @@ class ScriptedLlm(Llm):
 def make_stack(tmp_path: Path, llm: Llm, slots: int = 4) -> tuple[ToolRegistry, Dispatcher, AgentLoop]:
     registry = ToolRegistry(tmp_path)
     dispatcher = Dispatcher(registry, tmp_path, slots)
-    loop = AgentLoop(llm, CallQueue(4), dispatcher, max_steps=12, run_id="t1")
+    loop = AgentLoop(llm, CallQueue(4), dispatcher, max_steps=12, window_tokens=16384, run_id="t1")
     return registry, dispatcher, loop
 
 
