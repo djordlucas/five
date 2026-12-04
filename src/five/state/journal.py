@@ -25,25 +25,6 @@ CREATE TABLE IF NOT EXISTS session_events (
   ts TEXT NOT NULL,
   payload TEXT NOT NULL DEFAULT '{}'
 );
-CREATE TABLE IF NOT EXISTS conversations (
-  id TEXT PRIMARY KEY,
-  history TEXT NOT NULL DEFAULT '[]',
-  scratchpad TEXT NOT NULL DEFAULT '[]',
-  queued_messages TEXT NOT NULL DEFAULT '[]'
-);
-CREATE TABLE IF NOT EXISTS approvals (
-  id TEXT PRIMARY KEY,
-  tool TEXT NOT NULL,
-  source TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'pending',  -- pending | approved | refused
-  requested_at TEXT NOT NULL,
-  decided_at TEXT,
-  decided_by TEXT
-);
-CREATE TABLE IF NOT EXISTS kv (
-  key TEXT PRIMARY KEY,
-  value TEXT NOT NULL
-);
 """
 
 # Boot-time retention: keep the last N turns per agent.
@@ -94,19 +75,6 @@ class Journal:
             "SELECT COALESCE((SELECT MAX(seq) FROM session_events), 0)"
         ).fetchone()
         return int(row[0])
-
-    def kv_set(self, key: str, value: str) -> None:
-        with self._write:
-            self._db.execute("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
-            self._db.commit()
-
-    def kv_get(self, key: str) -> str | None:
-        row = self._db.execute("SELECT value FROM kv WHERE key = ?", (key,)).fetchone()
-        return row[0] if row else None
-
-    def kv_list(self, prefix: str = "") -> dict[str, str]:
-        rows = self._db.execute("SELECT key, value FROM kv WHERE key LIKE ?", (prefix + "%",)).fetchall()
-        return {r[0]: r[1] for r in rows}
 
     def _scrub(self) -> None:
         self._db.execute(

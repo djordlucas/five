@@ -98,7 +98,7 @@ JSON over HTTP; writes need `content-type: application/json`.
 | `src/five/api/` | the FastAPI app and its endpoints |
 | `src/five/agent/` | the agent: chat conversation store + the ReAct loop (`loop.py`) |
 | `src/five/llm/` | the OpenAI-compatible client (mlx/mistral) and the call queue |
-| `src/five/state/` | the journal and the SQLite state in `<workspace>/.five/five.db` |
+| `src/five/state/` | the journal (`five.db`, append-only events) and the state store (`state.db`: messages, kv, approvals) |
 | `src/five/context.py` | context management: token estimate + calibration, waterfall builder, trim, 90% warning, compaction at 75% |
 | `src/five/tools/` | the tool registry (hot-loaded `.five/tools/`), built-ins, dispatcher (parallel calls, retries, spill), `LocalExecutor` |
 | `web/` | the web UI (Preact + Vite), served separately |
