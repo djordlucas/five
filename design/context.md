@@ -44,6 +44,13 @@ The query vector comes from embedding the user text at turn start.
   of the window, each feeding the next, summary capped at 8% output tokens).
   If summarizing fails, the turn proceeds uncompacted — compaction is never
   an outage.
+- **Compaction persists memories and facts.** The summarizer reply must end
+  with a `## Memories and facts` section, one durable item per `- ` line
+  (facts learned, decisions, preferences, file locations). Code parses that
+  section and stores each item in the `kv` table under `memory/…` — durable
+  beyond the context — and journals a `memory_saved` event. The summary
+  itself stays in the system prompt; memories survive compaction and
+  restarts.
 - **Overflow at the provider** (400/413/422 "context too long"): compact
   once and resend once; otherwise the turn fails with the error journaled.
 

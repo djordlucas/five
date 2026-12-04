@@ -95,6 +95,19 @@ class Journal:
         ).fetchone()
         return int(row[0])
 
+    def kv_set(self, key: str, value: str) -> None:
+        with self._write:
+            self._db.execute("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
+            self._db.commit()
+
+    def kv_get(self, key: str) -> str | None:
+        row = self._db.execute("SELECT value FROM kv WHERE key = ?", (key,)).fetchone()
+        return row[0] if row else None
+
+    def kv_list(self, prefix: str = "") -> dict[str, str]:
+        rows = self._db.execute("SELECT key, value FROM kv WHERE key LIKE ?", (prefix + "%",)).fetchall()
+        return {r[0]: r[1] for r in rows}
+
     def _scrub(self) -> None:
         self._db.execute(
             "DELETE FROM session_events WHERE turn < COALESCE((SELECT MAX(turn) FROM session_events), 0) - ?",
