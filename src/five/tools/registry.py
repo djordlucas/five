@@ -85,6 +85,12 @@ async def _builtin_fetch_url(args: dict, workspace: Path, store=None, ctx=None) 
     async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
         res = await client.get(url, headers={"user-agent": "five/0.1"})
         res.raise_for_status()
+        # Cache the full page in the workspace so verification (verify.py) is
+        # offline and repeatable; the model sees the capped text.
+        from ..verify import cache_page
+        from ..state.journal import utcnow
+
+        cache_page(workspace, url, res.text, fetched_at=utcnow())
         return res.text[:20000]
 
 

@@ -107,7 +107,11 @@ JSON over HTTP; writes need `content-type: application/json`.
 | `src/five/llm/` | the OpenAI-compatible client (mlx/mistral) and the call queue |
 | `src/five/state/` | the journal (`journal.db`, append-only events) and the state store (`state.db`: messages, kv, approvals) |
 | `src/five/context.py` | context management: token estimate + calibration, waterfall builder, trim, 90% warning, compaction at 75% |
+| `src/five/runtime/` | the scheduler tick (processes, goals, queued messages, reflect) |
+| `src/five/selfmodel.py` | the `## Self` block, rebuilt from live state every turn |
+| `src/five/verify.py` | the verification checker: pure functions over (claim, cached page); fetched pages are cached under `pages/` |
 | `src/five/tools/` | the tool registry (hot-loaded `.five/tools/`), built-ins, dispatcher (parallel calls, retries, spill), `LocalExecutor` |
+| `harness/` | the news-desk protocol runner: a 30-min experiment run over the HTTP API, reporting code-verified claim counts |
 | `web/` | the web UI (Preact + Vite), served separately |
 | `test/` | pytest, with the model stubbed — nothing calls a real model |
 | `Containerfile`, `compose.yaml`, `Makefile` | the container setup and the everyday commands |

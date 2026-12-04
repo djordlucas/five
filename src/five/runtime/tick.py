@@ -29,6 +29,17 @@ from ..state.store import Store
 PURSUE_INTERVAL_S = 5 * 60
 PURSUE_MAX_BACKOFF_S = 6 * 3600
 
+REFLECT_INTERVAL_S = 5 * 60
+
+REFLECT_SYSTEM = """You reflect on one finished turn of the agent you are. Read its
+events (tool calls and outcomes) below. Then a section exactly titled
+"## Learned" with one durable lesson per line, each starting with "- ":
+what worked, what failed, which tools misbehaved. No chatter, no restating
+the turn. If there is nothing worth learning, write "## Learned" and no
+lines."""
+
+LEARNED_MARKER = "## Learned"
+
 
 def _parse(ts: str) -> datetime:
     return datetime.fromisoformat(ts)
@@ -53,6 +64,8 @@ class Ticker:
         self._tasks: set[asyncio.Task] = set()
         self._last_seen = journal.last_seq()
         self._stopping = False
+        self._turn_had_tools = False
+        self._reflecting = False
 
     # -- lifecycle --
 
@@ -131,10 +144,71 @@ class Ticker:
         task.add_done_callback(self._tasks.discard)
 
     def _apply_event(self, ev: dict) -> None:
-        # State transitions that arrive as journal events land here; today the
-        # tick only advances the cursor (process/goal state is written by the
-        # tick itself, so journal and tables cannot disagree).
-        pass
+        # State transitions that arrive as journal events land here. The tick
+        # also watches turn boundaries: a finished turn with tool calls is
+        # what the reflect process learns from.
+        if ev["type"] == "tool_end":
+            self._turn_had_tools = True
+        elif ev["type"] == "turn_end":
+            had_tools = self._turn_had_tools
+            self._turn_had_tools = False
+            if ev.get("reason") == "done" and had_tools:
+                self._maybe_reflect(ev.get("span", ""))
+
+    def _maybe_reflect(self, span: str) -> None:
+        """One reflection call per turn at most; skipped when paused, while
+        the agent is busy, or while a reflection is already in flight."""
+        if not span or self.paused or self.agent.busy or self._reflecting:
+            return
+        existing = {p["id"] for p in self.store.processes_list()}
+        if "reflect" not in existing:
+            self.store.process_upsert("reflect", {"kind": "reflect", "on_events": "turn_end",
+                                                   "interval_s": REFLECT_INTERVAL_S})
+        self._spawn(self._reflect(span))
+
+    async def _reflect(self, span: str) -> None:
+        """Read the turn's journal span and persist what it taught us to
+        self/learned/* (kv). Backs off like pursue when nothing was learned."""
+        self._reflecting = True
+        try:
+            events = self.journal.span(span)
+            transcript = "\n".join(
+                f"- {e['type']}: { {k: v for k, v in e.items() if k not in ('seq', 'agent', 'span', 'parentSpan', 'type', 'at')} }"
+                for e in events
+            )
+            if self.agent.loop is not None:
+                self.agent.loop.run_id = f"reflect-{span}"
+                result = await self.agent.loop.run(
+                    [Message(role="user", content=f"Turn {span} events:\n{transcript}")],
+                    REFLECT_SYSTEM,
+                )
+                content = result.answer
+            else:
+                reply = await asyncio.to_thread(
+                    self.agent.llm.complete,
+                    [Message(role="system", content=REFLECT_SYSTEM),
+                     Message(role="user", content=f"Turn {span} events:\n{transcript}")],
+                )
+                content = reply.content
+            lessons = []
+            if LEARNED_MARKER in content:
+                _, _, tail = content.partition(LEARNED_MARKER)
+                lessons = [l[2:].strip() for l in tail.splitlines() if l.strip().startswith("- ")]
+                lessons = [l for l in lessons if l]
+            for i, lesson in enumerate(lessons):
+                self.store.kv_set(f"self/learned/{span}/{i}", lesson)
+            now = datetime.now(timezone.utc)
+            streak = 1 if not lessons else 0
+            next_at = _fmt(now + timedelta(seconds=Ticker._interval(streak)))
+            self.store.process_start("reflect", next_at)
+            self.store.process_finish("reflect", ok=True, next_at=next_at, failures=streak)
+            self.journal.append("five", 0, f"reflect-{span}", "reflect",
+                                {"turn": span, "lessons": lessons})
+        except Exception as err:
+            self.journal.append("five", 0, f"reflect-{span}-err", "reflect",
+                                {"turn": span, "error": str(err)})
+        finally:
+            self._reflecting = False
 
     # -- processes and goals --
 

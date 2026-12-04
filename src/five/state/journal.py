@@ -70,6 +70,19 @@ class Journal:
             for r in rows
         ]
 
+    def span(self, span_id: str) -> list[dict]:
+        """All events of one span (a turn, a process run), oldest first."""
+        rows = self._db.execute(
+            "SELECT seq, agent_id, turn, span_id, parent_span_id, type, ts, payload FROM session_events"
+            " WHERE span_id = ? OR parent_span_id = ? ORDER BY seq",
+            (span_id, span_id),
+        ).fetchall()
+        return [
+            {"seq": r[0], "agent": r[1], "turn": r[2], "span": r[3], "parentSpan": r[4],
+             "type": r[5], "at": r[6], **json.loads(r[7])}
+            for r in rows
+        ]
+
     def last_seq(self) -> int:
         row = self._db.execute(
             "SELECT COALESCE((SELECT MAX(seq) FROM session_events), 0)"

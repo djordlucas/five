@@ -144,9 +144,14 @@ class AgentLoop:
 
     def _input(self, system: str, summary: str, history: list[Message], tools) -> "object":
         from ..context import BuildInput
+        from ..selfmodel import self_model_block
 
+        self_model = ""
+        if self.store is not None:
+            names = [t.name for t in self.dispatcher.registry.specs()]
+            self_model = self_model_block(self.store, names)
         return BuildInput(system_core=system, tools=tools, history=history,
-                          summary=summary, scratchpad=[])
+                          summary=summary, scratchpad=[], self_model=self_model)
 
     def _estimate(self, system: str, summary: str, history: list[Message]) -> int:
         return estimate_tokens(system) + estimate_tokens(summary) + sum(message_tokens(m) for m in history)
