@@ -47,7 +47,9 @@ def api(base: str, method: str, path: str, body: dict | None = None):
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(base + path, data=data, method=method,
                                  headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=60) as res:
+    # A real turn with tool calls on a local 4B can take minutes; the chat
+    # POST waits for the whole turn, so this timeout must be generous.
+    with urllib.request.urlopen(req, timeout=1800) as res:
         return json.loads(res.read() or b"{}")
 
 
