@@ -200,6 +200,29 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
     def events(after: int = 0, limit: int = 500) -> dict:
         return {"events": journal.after(after, limit), "last": journal.last_seq()}
 
+    @app.get("/api/v1/events/stream")
+    async def events_stream(after: int = 0):
+        """The journal as an SSE stream: events since `after`, then live ones.
+        `seq` is a high-water mark, so a reset arrives as a `reset` event."""
+        import asyncio
+        import json as _json
+
+        from fastapi.responses import StreamingResponse
+
+        async def gen():
+            cursor = after
+            while True:
+                batch = journal.after(cursor, 500)
+                for ev in batch:
+                    cursor = ev["seq"]
+                    yield f"data: {_json.dumps(ev)}\n\n"
+                if not batch:
+                    yield ": keepalive\n\n"
+                    await asyncio.sleep(0.5)
+
+        return StreamingResponse(gen(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
     @app.post("/api/v1/reset")
     def chat_reset() -> ChatPage:
         agent.reset()

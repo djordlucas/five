@@ -15,6 +15,7 @@
 
 .running,
 .installing,
+.active,
 .info {
   color: var(--accent);
 }
@@ -39,7 +40,8 @@
 }
 
 .running::before,
-.installing::before {
+.installing::before,
+.active::before {
   content: '';
   width: 6px;
   height: 6px;
