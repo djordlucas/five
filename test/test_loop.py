@@ -188,3 +188,20 @@ def test_tool_http_error_becomes_observation_not_crash(tmp_path: Path) -> None:
     res = asyncio.run(go())
     assert res.stopped_reason == "done"
     assert "error" in res.answer or res.tool_calls  # turn completed, error was observed
+
+
+def test_all_builtins_accept_the_dispatcher_signature(tmp_path: Path) -> None:
+    """The dispatcher calls run_impl(args, workspace, store, registry) with 4
+    positional args; every builtin must accept that (memory_list once didn't)."""
+    from five.state.store import Store
+    from five.tools.registry import BUILTINS, ToolRegistry
+
+    store = Store(tmp_path / "state.db")
+    registry = ToolRegistry(tmp_path, store=store)
+    for name, (spec, impl) in BUILTINS.items():
+        try:
+            impl({}, tmp_path, store, registry)
+        except TypeError as err:
+            raise AssertionError(f"builtin {name} does not accept the dispatcher signature: {err}")
+        except Exception:
+            pass  # ValueError etc. are fine — they become error observations
