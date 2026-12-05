@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Goal, ProcessesPage, GoalsPage, Process } from '../api/types';
 import { get, message, post } from '../api/client';
-import { Badge } from '../components/ui';
+import { Badge, Facts } from '../components/ui';
 import { ago } from '../format';
 import { events, refresh, status } from '../live';
 import styles from './Work.module.css';
@@ -59,8 +59,21 @@ export function Work() {
       </header>
       {error && <p class="error">{error}</p>}
 
+      {s && (
+        <Facts
+          rows={[
+            ['backend', s.backend],
+            ['model', s.model],
+            ['workspace', s.workspace],
+            ['busy', String(s.busy)],
+            ['last seq', String(s.lastSeq)],
+          ]}
+        />
+      )}
+
       <section>
         <h3>Goals</h3>
+        <GoalForm onCreated={load} onError={setError} />
         {goals.length === 0 && <p class="muted">No goals yet.</p>}
         <ul class={styles.list}>
           {goals.map((g) => (
@@ -89,5 +102,47 @@ export function Work() {
         </ul>
       </section>
     </div>
+  );
+}
+
+/** Create a goal: the tick gives it a pursue process (id = goal id). */
+function GoalForm({ onCreated, onError }: { onCreated: () => void; onError: (e: string | null) => void }) {
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+  const submit = async () => {
+    const description = text.trim();
+    if (!description || sending) return;
+    setSending(true);
+    onError(null);
+    try {
+      await post('/goals', { description });
+      setText('');
+      onCreated();
+      await refresh();
+    } catch (err) {
+      onError(message(err));
+    } finally {
+      setSending(false);
+    }
+  };
+  return (
+    <form
+      class={styles.goalForm}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <input
+        type="text"
+        value={text}
+        placeholder="New goal for five to pursue…"
+        aria-label="New goal"
+        onInput={(e) => setText(e.currentTarget.value)}
+      />
+      <button type="submit" disabled={!text.trim() || sending}>
+        Add goal
+      </button>
+    </form>
   );
 }
