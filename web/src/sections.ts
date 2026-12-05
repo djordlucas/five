@@ -6,7 +6,10 @@ export interface Section {
   icon: IconName;
 }
 
-export const sections: Section[] = [{ path: '/', label: 'Chat', icon: 'chat' }];
+export const sections: Section[] = [
+  { path: '/', label: 'Chat', icon: 'chat' },
+  { path: '/work', label: 'Work', icon: 'activity' },
+];
 
 export function sectionFor(path: string): Section {
   return sections.find((s) => s.path !== '/' && path.startsWith(s.path)) ?? (sections[0] as Section);

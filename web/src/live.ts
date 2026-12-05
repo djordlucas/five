@@ -1,9 +1,10 @@
 import { signal } from '@preact/signals';
-import { get, type Status } from './api/client';
+import { get, type JournalEvent, type Status } from './api/client';
 
 /**
- * Five's live state, polled once a second: the status, so the page knows
- * whether five is online and busy answering.
+ * Five's live state: the status polled once a second, plus the journal
+ * followed as an SSE stream (the source of the live turn view). Pages react
+ * through these signals.
  */
 
 /** How often the status is polled. */
@@ -12,6 +13,12 @@ const POLL_MS = 1000;
 export const status = signal<Status | null>(null);
 /** Whether the last poll reached five. */
 export const online = signal<'connecting' | 'live' | 'offline'>('connecting');
+/** The journal events seen on the stream, oldest first. */
+export const events = signal<JournalEvent[]>([]);
+/** The seq of the newest event on the stream. */
+export const lastSeq = signal(0);
+/** Bumped when a `reset` event arrives, so pages can clear their view. */
+export const resetSignal = signal(0);
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let polling = false;
@@ -53,4 +60,31 @@ export function stopPolling(): void {
 /** Poll now: after an action, so the page does not wait for the next tick. */
 export function refresh(): Promise<void> {
   return poll();
+}
+
+let source: EventSource | undefined;
+
+/** Follow /api/v1/events/stream from the newest seq, appending to `events`. */
+export function startEvents(): void {
+  if (source) return;
+  const from = lastSeq.value > 0 ? lastSeq.value : (status.value?.lastSeq ?? 0);
+  source = new EventSource(`/api/v1/events/stream?after=${from}`);
+  source.onmessage = (e) => {
+    try {
+      const ev = JSON.parse(e.data as string) as JournalEvent;
+      events.value = [...events.value, ev].slice(-500);
+      lastSeq.value = ev.seq;
+      if (ev.type === 'reset') resetSignal.value++;
+    } catch {
+      // A malformed frame is skipped; the stream reconnects on its own.
+    }
+  };
+  source.onerror = () => {
+    online.value = 'connecting';
+  };
+}
+
+export function stopEvents(): void {
+  source?.close();
+  source = undefined;
 }

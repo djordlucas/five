@@ -3,7 +3,7 @@ import type { Approval } from '../api/types';
 import { type ApprovalsPage, type ChatMessage, type ChatPage, get, message, post } from '../api/client';
 import { Icon } from '../components/Icon';
 import { clock, duration } from '../format';
-import { online, refresh, status } from '../live';
+import { events, online, refresh, resetSignal, status } from '../live';
 import { Markdown } from '../markdown';
 import styles from './Chat.module.css';
 
@@ -17,11 +17,21 @@ export function Chat() {
   const s = status.value;
 
   // The conversation once, then after every action.
-  useEffect(() => {
+  const load = () =>
     void get<ChatPage>('/chat')
       .then((p) => setMessages(p.messages))
       .finally(() => setLoaded(true));
+  useEffect(() => {
+    load();
   }, []);
+  // Live: a finished turn brings the new reply; a reset clears the view.
+  const nEvents = events.value.length;
+  const nResets = resetSignal.value;
+  useEffect(() => {
+    const last = events.value[events.value.length - 1];
+    if (last && (last.type === 'turn_end' || last.type === 'reset')) load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nEvents, nResets]);
 
   // Pending tool activations (self-modification approvals).
   const [approvals, setApprovals] = useState<Approval[]>([]);
@@ -93,7 +103,7 @@ export function Chat() {
         <div class={styles.working} role="status" aria-live="polite">
           <div class={styles.workingHead}>
             <span class={styles.pulse} aria-hidden="true" />
-            <span>five is thinking…</span>
+            <span>{liveActivity() || 'five is thinking…'}</span>
           </div>
         </div>
       )}
@@ -101,6 +111,21 @@ export function Chat() {
       <Composer onSent={setMessages} />
     </div>
   );
+}
+
+/** What five is doing right now, from the newest journal events (the SSE stream). */
+function liveActivity(): string {
+  const evs = events.value;
+  for (let i = evs.length - 1; i >= 0; i--) {
+    const e = evs[i];
+    if (e.type === 'tool_end') return `running ${String(e.tool ?? 'tool')}…`;
+    if (e.type === 'llm_response') {
+      const calls = Array.isArray(e.toolCalls) ? (e.toolCalls as string[]) : [];
+      return calls.length ? `calling ${calls.join(', ')}…` : 'thinking…';
+    }
+    if (e.type === 'turn_start') return 'reading your message…';
+  }
+  return '';
 }
 
 /** The person's message, on the right. */

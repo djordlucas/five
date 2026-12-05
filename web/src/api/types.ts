@@ -62,3 +62,30 @@ export interface Approval {
 export interface ApprovalsPage {
   approvals: Approval[];
 }
+
+/** One scheduled process (pursue/reflect/…), as the tick tracks it. */
+export interface Process {
+  id: string;
+  kind?: string;
+  state: string;
+  next_at?: string;
+  nextAt?: string;
+  failures: number;
+  [key: string]: unknown;
+}
+
+export interface ProcessesPage {
+  processes: Process[];
+}
+
+/** One goal; an active goal has a pursue process whose id is the goal id. */
+export interface Goal {
+  id: string;
+  description: string;
+  status: string;
+  parent_id: string | null;
+}
+
+export interface GoalsPage {
+  goals: Goal[];
+}

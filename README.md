@@ -86,6 +86,7 @@ JSON over HTTP; writes need `content-type: application/json`.
 | GET | `/api/v1/status` | `{backend, model, endpoint, think, workspace, busy, state, lastSeq}` |
 | GET | `/api/v1/chat` | the conversation: `{messages: [{id, at, role, content, thinking?, durationMs?}]}` |
 | GET | `/api/v1/events?after=<seq>&limit=` | the journal since seq: `{events: [...], last}` — `turn_start`/`llm_response`/`turn_end`/`reset`, with usage on `llm_response` |
+| GET | `/api/v1/events/stream?after=<seq>` | the same journal as an SSE stream (`text/event-stream`, keepalive comments) for the UI's live view |
 | POST | `/api/v1/chat` | say `{text}` (at most 4000 characters); the model answers, then the whole conversation comes back. While a turn is busy the message is queued and the tick answers it next |
 | POST | `/api/v1/reset` | start the conversation over |
 | POST | `/api/v1/pause` | stop the tick from starting work (chat still answers); `state` becomes `paused` |
@@ -112,7 +113,7 @@ JSON over HTTP; writes need `content-type: application/json`.
 | `src/five/verify.py` | the verification checker: pure functions over (claim, cached page); fetched pages are cached under `pages/` |
 | `src/five/tools/` | the tool registry (hot-loaded `.five/tools/`), built-ins, dispatcher (parallel calls, retries, spill), `LocalExecutor` |
 | `harness/` | the news-desk protocol runner: a 30-min experiment run over the HTTP API, reporting code-verified claim counts |
-| `web/` | the web UI (Preact + Vite), served separately |
+| `web/` | the web UI (Preact + Vite), served separately: Chat (live turn view over the SSE event stream, approvals) and Work (goals, processes, pause/resume) |
 | `test/` | pytest, with the model stubbed — nothing calls a real model |
 | `Containerfile`, `compose.yaml`, `Makefile` | the container setup and the everyday commands |
 | `docs/` | the logo |
