@@ -176,8 +176,10 @@ class Store:
 
     def goal_create(self, gid: str, description: str, parent_id: str | None = None) -> dict:
         with self._write:
+            # Idempotent: re-creating an existing goal is a no-op.
             self.conn.execute(
-                "INSERT INTO goals (id, description, status, parent_id) VALUES (?, ?, 'active', ?)",
+                "INSERT INTO goals (id, description, status, parent_id) VALUES (?, ?, 'active', ?)"
+                " ON CONFLICT(id) DO NOTHING",
                 (gid, description, parent_id),
             )
             self.conn.commit()

@@ -81,7 +81,11 @@ class Dispatcher:
                 try:
                     observation = await self._run(call)
                     break
-                except ToolError as err:
+                except asyncio.CancelledError:
+                    raise
+                except Exception as err:
+                    # Any tool failure (ToolError, HTTP error, bug) becomes the
+                    # model's observation; it must never crash the turn.
                     observation = f"error (attempt {attempt}/{MAX_ATTEMPTS}): {err}"
                     if attempt < MAX_ATTEMPTS:
                         await asyncio.sleep(min(2.0**attempt * 0.5, 5.0) * (0.5 + random.random()))

@@ -151,3 +151,58 @@ def test_ticker_starts_and_stops_as_task(tmp_path: Path) -> None:
         assert ticker._task is None
 
     run(go())
+
+
+def test_self_model_block_in_context(tmp_path: Path) -> None:
+    from five.selfmodel import self_model_block
+
+    ticker, store, _, _ = make_ticker(tmp_path)
+    store.kv_set("self/identity", "a small agent")
+    store.kv_set("self/learned/turn-1/0", "fetch_url caches pages")
+    block = self_model_block(store, ["fetch_url", "read_file"])
+    assert "## Self" in block
+    assert "tools: fetch_url, read_file" in block
+    assert "identity: a small agent" in block
+    assert "learned: fetch_url caches pages" in block
+    # Empty when nothing is set and no tools.
+    ticker2, store2, _, _ = make_ticker(tmp_path / "empty")
+    assert "## Self" in self_model_block(store2, [])
+
+
+def test_reflect_runs_after_a_turn_with_tools(tmp_path: Path) -> None:
+    ticker, store, journal, llm = make_ticker(tmp_path)
+    ticker._last_seen = 0
+
+    async def go() -> None:
+        # A finished turn that used tools triggers one reflection call.
+        journal.append("five", 1, "turn-1", "turn_start", {"text": "hi"})
+        journal.append("five", 1, "turn-1:tool:1", "tool_end", {"tool": "fetch_url", "ok": True},
+                       parent_span_id="turn-1")
+        journal.append("five", 1, "turn-1", "turn_end", {"reason": "done", "replyId": 2})
+        await ticker.tick_once()
+        for _ in range(50):
+            await asyncio.sleep(0.01)
+            if not ticker._reflecting and ticker._tasks == set():
+                break
+        assert len(llm.calls) == 1  # exactly one reflection call
+        kinds = [p["kind"] for p in store.processes_list()]
+        assert "reflect" in kinds
+        events = [e["type"] for e in journal.after(0)]
+        assert "reflect" in events
+
+    run(go())
+
+
+def test_reflect_skipped_when_turn_had_no_tools(tmp_path: Path) -> None:
+    ticker, store, journal, llm = make_ticker(tmp_path)
+
+    async def go() -> None:
+        journal.append("five", 1, "turn-1", "turn_start", {"text": "hi"})
+        journal.append("five", 1, "turn-1", "turn_end", {"reason": "done", "replyId": 2})
+        await ticker.tick_once()
+        for _ in range(20):
+            await asyncio.sleep(0.01)
+        assert llm.calls == []  # nothing to reflect on
+        assert store.processes_list() == []
+
+    run(go())
