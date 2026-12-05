@@ -211,3 +211,14 @@ def test_chat_queues_while_agent_busy(tmp_path: Path) -> None:
         page = c.post("/api/v1/chat", json={"text": "later"}).json()
         assert page["messages"] == []  # queued, not answered yet
         agent.busy = False
+
+
+def test_events_stream_sse(tmp_path: Path) -> None:
+    with make_client(tmp_path) as c:
+        c.post("/api/v1/chat", json={"text": "hello"})  # journal events to stream
+        with c.stream("GET", "/api/v1/events/stream?after=0") as r:
+            assert r.status_code == 200
+            assert r.headers["content-type"].startswith("text/event-stream")
+            # The stream is endless; read until the first data frame.
+            frame = next(f for f in r.iter_text() if f.startswith("data: "))
+            assert '"turn_start"' in frame

@@ -84,28 +84,26 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "openai" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
 [package.dev-dependencies]
 dev = [
-    { name = "httpx" },
     { name = "pytest" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.128" },
+    { name = "httpx", specifier = ">=0.28" },
     { name = "openai", specifier = ">=2.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.40" },
 ]
 
 [package.metadata.requires-dev]
-dev = [
-    { name = "httpx", specifier = ">=0.28" },
-    { name = "pytest", specifier = ">=9.0" },
-]
+dev = [{ name = "pytest", specifier = ">=9.0" }]
 
 [[package]]
 name = "h11"
