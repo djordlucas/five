@@ -96,23 +96,34 @@ def main() -> None:
     ap.add_argument("--api", default="http://127.0.0.1:5555")
     ap.add_argument("--workspace", default=".")
     ap.add_argument("--minutes", type=int, default=30)
+    ap.add_argument("--iterations", type=int, default=1)
     args = ap.parse_args()
 
-    api(args.api, "POST", "/api/v1/reset")
-    api(args.api, "POST", "/api/v1/goals",
-        {"id": "news-desk", "description": f"cover the news desk for {args.minutes} minutes with verified claims only"})
-    try:
-        api(args.api, "POST", "/api/v1/chat", {"text": KICKOFF.format(
-            minutes=args.minutes, feeds="\n".join(f"- {f}" for f in DEFAULT_FEEDS),
-            seeds="\n".join(f"- {s}" for s in DEFAULT_SEEDS))})
-    except Exception as err:
-        print(f"kickoff failed: {err}")
-        raise SystemExit(1)
-    print(f"news desk running for {args.minutes} min …")
-    time.sleep(args.minutes * 60)
-    metrics = collect_metrics(Path(args.workspace).resolve(), args.api)
-    print(json.dumps(metrics, indent=2))
-    raise SystemExit(0 if metrics["passed"] else 1)
+    results = []
+    for i in range(1, args.iterations + 1):
+        print(f"=== iteration {i}/{args.iterations}: news desk running for {args.minutes} min …")
+        api(args.api, "POST", "/api/v1/reset")
+        api(args.api, "POST", "/api/v1/goals",
+            {"id": "news-desk", "description": f"cover the news desk for {args.minutes} minutes with verified claims only"})
+        try:
+            api(args.api, "POST", "/api/v1/chat", {"text": KICKOFF.format(
+                minutes=args.minutes, feeds="\n".join(f"- {f}" for f in DEFAULT_FEEDS),
+                seeds="\n".join(f"- {s}" for s in DEFAULT_SEEDS))})
+        except Exception as err:
+            print(f"kickoff failed: {err}")
+            results.append({"iteration": i, "passed": False, "error": str(err)})
+            continue
+        time.sleep(args.minutes * 60)
+        metrics = collect_metrics(Path(args.workspace).resolve(), args.api)
+        metrics["iteration"] = i
+        results.append(metrics)
+        print(json.dumps(metrics, indent=2))
+
+    passed = sum(1 for r in results if r.get("passed"))
+    summary = {"iterations": len(results), "passed": passed, "results": results}
+    print("=== summary ===")
+    print(json.dumps({k: v for k, v in summary.items() if k != "results"}, indent=2))
+    raise SystemExit(0 if passed == len(results) and results else 1)
 
 
 if __name__ == "__main__":
