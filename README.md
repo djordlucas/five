@@ -110,6 +110,7 @@ JSON over HTTP; writes need `content-type: application/json`.
 | `src/five/context.py` | context management: token estimate + calibration, waterfall builder, trim, 90% warning, compaction at 75% |
 | `src/five/runtime/` | the scheduler tick (processes, goals, queued messages, reflect) |
 | `src/five/selfmodel.py` | the `## Self` block, rebuilt from live state every turn |
+| `src/five/library.py` | the knowledge library: markdown docs in `<workspace>/library/`, surfaced via the `library_list` / `library_search` / `library_read` tools; seeded with guides (define-tool, memory, verification) on first run |
 | `src/five/verify.py` | the verification checker: pure functions over (claim, cached page); fetched pages are cached under `pages/` |
 | `src/five/tools/` | the tool registry (hot-loaded `.five/tools/`), built-ins, dispatcher (parallel calls, retries, spill), `LocalExecutor` |
 | `harness/` | the news-desk protocol runner: a 30-min experiment run over the HTTP API, reporting code-verified claim counts |

@@ -101,7 +101,52 @@ async def _builtin_define_tool(args: dict, workspace: Path, store=None, ctx=None
     return await ctx.selfmod.define_tool(args)
 
 
+def _builtin_library_list(args: dict, workspace: Path, store=None, ctx=None) -> str:
+    from ..library import list_docs
+
+    docs = list_docs(workspace)
+    if not docs:
+        return "(the library is empty)"
+    return "\n".join(f"- {d['id']}: {d['title']} [{d['tags']}]" for d in docs)
+
+
+def _builtin_library_search(args: dict, workspace: Path, store=None, ctx=None) -> str:
+    from ..library import search_docs
+
+    query = str(args.get("query") or "").strip()
+    if not query:
+        raise ValueError("query is required")
+    hits = search_docs(workspace, query)
+    if not hits:
+        return "(no matches)"
+    return "\n".join(f"- {h['id']} (score {h['score']}): {h['snippet']}" for h in hits)
+
+
+def _builtin_library_read(args: dict, workspace: Path, store=None, ctx=None) -> str:
+    from ..library import read_doc
+
+    doc_id = str(args.get("id") or "").strip()
+    if not doc_id:
+        raise ValueError("id is required")
+    return read_doc(workspace, doc_id)
+
+
 BUILTINS: dict[str, tuple[ToolSpec, object]] = {
+    "library_list": (
+        ToolSpec("library_list", "List the knowledge library (guides, facts, skills) in the workspace's library/ directory: id, title, tags.",
+                 {"type": "object", "properties": {}, "required": []}),
+        _builtin_library_list,
+    ),
+    "library_search": (
+        ToolSpec("library_search", "Search the knowledge library by text; returns matching ids with snippets. Read one with library_read.",
+                 {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}),
+        _builtin_library_search,
+    ),
+    "library_read": (
+        ToolSpec("library_read", "Read one library document in full by id (from library_list / library_search).",
+                 {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}),
+        _builtin_library_read,
+    ),
     "memory_list": (
         ToolSpec("memory_list", "List durable memories and facts persisted by compaction/reflection (most recent keys first).",
                  {"type": "object", "properties": {"limit": {"type": "integer"}}, "required": []}),
