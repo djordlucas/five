@@ -64,14 +64,19 @@ export function refresh(): Promise<void> {
 
 let source: EventSource | undefined;
 
-/** Follow /api/v1/events/stream from the newest seq, appending to `events`. */
-export function startEvents(): void {
+/** Follow /api/v1/events/stream from the newest seq, appending to `events`.
+ *  Fetches the status directly first: sharing the polling tick's promise can
+ *  resolve while status is still null (a failed first poll), which would open
+ *  the stream at after=0 and backfill the whole journal into the signals. */
+export async function startEvents(): Promise<void> {
   if (source) return;
-  const from = lastSeq.value > 0 ? lastSeq.value : (status.value?.lastSeq ?? 0);
+  const s = await get<Status>('/status').catch(() => null);
+  const from = s?.lastSeq ?? lastSeq.value;
   source = new EventSource(`/api/v1/events/stream?after=${from}`);
   source.onmessage = (e) => {
     try {
       const ev = JSON.parse(e.data as string) as JournalEvent;
+      if (ev.seq <= lastSeq.value) return;  // duplicate frame after a reconnect
       events.value = [...events.value, ev].slice(-500);
       lastSeq.value = ev.seq;
       if (ev.type === 'reset') resetSignal.value++;
