@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { memo } from 'preact/compat';
 import type { Approval } from '../api/types';
 import { type ApprovalsPage, type ChatMessage, type ChatPage, get, message, post } from '../api/client';
-import { Icon } from '../components/Icon';
 import { clock, duration } from '../format';
 import { events, online, refresh, resetSignal, status } from '../live';
 import { Markdown } from '../markdown';
@@ -214,14 +213,7 @@ function Composer({ onSent }: { onSent: (messages: ChatMessage[]) => void }) {
             }
           }}
         />
-        <div class={styles.composerActions}>
-          <button type="submit" class={styles.action} disabled={!text.trim() || sending}>
-            <Icon name="send" size={16} />
-            Send
-          </button>
-        </div>
       </div>
-      <span class={styles.composerHint}>Enter sends, Shift+Enter for a new line</span>
       {error && <p class="error">{error}</p>}
     </form>
   );
