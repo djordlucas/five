@@ -9,7 +9,7 @@ import { Work } from './pages/Work';
 export function App() {
   useEffect(() => {
     startPolling();
-    startEvents();
+    void startEvents();
     return () => {
       stopPolling();
       stopEvents();

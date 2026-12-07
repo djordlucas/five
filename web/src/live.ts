@@ -64,14 +64,19 @@ export function refresh(): Promise<void> {
 
 let source: EventSource | undefined;
 
-/** Follow /api/v1/events/stream from the newest seq, appending to `events`. */
-export function startEvents(): void {
+/** Follow /api/v1/events/stream from the newest seq, appending to `events`.
+ *  Waits for the first status poll so the stream starts at the current
+ *  high-water mark — backfilling the whole journal on page load would push
+ *  thousands of events through the signals in one burst and freeze the page. */
+export async function startEvents(): Promise<void> {
   if (source) return;
-  const from = lastSeq.value > 0 ? lastSeq.value : (status.value?.lastSeq ?? 0);
+  await poll();
+  const from = status.value?.lastSeq ?? lastSeq.value;
   source = new EventSource(`/api/v1/events/stream?after=${from}`);
   source.onmessage = (e) => {
     try {
       const ev = JSON.parse(e.data as string) as JournalEvent;
+      if (ev.seq <= lastSeq.value) return;  // duplicate frame after a reconnect
       events.value = [...events.value, ev].slice(-500);
       lastSeq.value = ev.seq;
       if (ev.type === 'reset') resetSignal.value++;
