@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Goal, ProcessesPage, GoalsPage, Process } from '../api/types';
 import { get, message, post } from '../api/client';
-import { Badge, Facts } from '../components/ui';
+import { Badge } from '../components/ui';
 import { ago } from '../format';
 import { events, refresh, status } from '../live';
 import styles from './Work.module.css';
@@ -58,18 +58,6 @@ export function Work() {
         </button>
       </header>
       {error && <p class="error">{error}</p>}
-
-      {s && (
-        <Facts
-          rows={[
-            ['backend', s.backend],
-            ['model', s.model],
-            ['workspace', s.workspace],
-            ['busy', String(s.busy)],
-            ['last seq', String(s.lastSeq)],
-          ]}
-        />
-      )}
 
       <section>
         <h3>Goals</h3>

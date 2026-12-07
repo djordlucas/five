@@ -192,16 +192,6 @@ function Composer({ onSent }: { onSent: (messages: ChatMessage[]) => void }) {
       setSending(false);
     }
   };
-  const reset = async () => {
-    setError(null);
-    try {
-      const page = await post<ChatPage>('/reset');
-      onSent(page.messages);
-      await refresh();
-    } catch (err) {
-      setError(message(err));
-    }
-  };
   return (
     <form
       class={styles.composer}
@@ -228,10 +218,6 @@ function Composer({ onSent }: { onSent: (messages: ChatMessage[]) => void }) {
           <button type="submit" class={styles.action} disabled={!text.trim() || sending}>
             <Icon name="send" size={16} />
             Send
-          </button>
-          <button type="button" class={styles.action} onClick={() => void reset()} title="Start the conversation over">
-            <Icon name="reset" size={16} />
-            Reset
           </button>
         </div>
       </div>

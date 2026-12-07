@@ -10,6 +10,7 @@ export const sections: Section[] = [
   { path: '/', label: 'Chat', icon: 'chat' },
   { path: '/work', label: 'Work', icon: 'activity' },
   { path: '/events', label: 'Events', icon: 'board' },
+  { path: '/config', label: 'Config', icon: 'config' },
 ];
 
 export function sectionFor(path: string): Section {
