@@ -16,11 +16,14 @@ services:
     image: five:latest
     volumes:
       - ./workspace:/workspace
-      # rootless podman socket for the tool executor (macOS: the podman machine socket)
-      - "${PODMAN_SOCKET:-$HOME/.local/share/containers/podman/machine/podman.sock}:/run/podman/podman.sock"
     env_file:
       - path: .env
         required: false
+    environment:
+      # Rootless podman for the tool executor. Unix sockets do not bridge
+      # through the VM's file mounts, so a forwarder on the host exposes the
+      # machine socket as TCP (`make podman-fwd`).
+      FIVE_PODMAN_URL: tcp://host.containers.internal:23755
     ports:
       # Loopback by default: there is no sign-in, so whoever reaches this port
       # can drive five. FIVE_PUBLISH=0.0.0.0 publishes on every interface.

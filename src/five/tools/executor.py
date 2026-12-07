@@ -61,11 +61,13 @@ class PodmanExecutor:
     approval time and may use the network; runtime containers get none.
     """
 
-    def __init__(self, socket: str | None = None) -> None:
+    def __init__(self, url: str | None = None) -> None:
         import os
 
-        self.socket = socket or os.environ.get(PODMAN_SOCKET_ENV, DEFAULT_PODMAN_SOCKET)
-        self._podman = ["podman", "--url", f"unix://{self.socket}"]
+        # A full --url (e.g. tcp://host.containers.internal:23755 when a
+        # forwarder bridges the machine socket), else the unix socket path.
+        self.url = url or os.environ.get("FIVE_PODMAN_URL") or f"unix://{os.environ.get(PODMAN_SOCKET_ENV, DEFAULT_PODMAN_SOCKET)}"
+        self._podman = ["podman", "--url", self.url]
 
     async def build_image(self, tool_dir: Path, tag: str) -> None:
         """Build the tool's image from source (network allowed here only)."""

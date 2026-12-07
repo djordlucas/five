@@ -54,6 +54,11 @@ start-host:
 ui-host:
 	npm --prefix web run dev -- --host 0.0.0.0 --port 5173 --strictPort
 
+# Forward the podman machine's unix API socket to TCP 127.0.0.1:23755 so the
+# five container can drive rootless podman (unix sockets don't bridge the VM).
+podman-fwd:
+	python3 scripts/podman-tcp-forward.py
+
 mlx:
 	$(MLX) --model $(MLX_MODEL) --port 8080
 
