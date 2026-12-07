@@ -133,7 +133,7 @@ function liveActivity(): string {
       const calls = Array.isArray(e.toolCalls) ? (e.toolCalls as string[]) : [];
       return calls.length ? `calling ${calls.join(', ')}…` : 'thinking…';
     }
-    if (e.type === 'turn_start') return 'reading your message…';
+    if (e.type === 'turn_start') return 'processing…';
   }
   return '';
 }
@@ -189,10 +189,10 @@ function Composer({ onSent, onError }: { onSent: (messages: ChatMessage[]) => vo
     if (!t || sending) return;
     setSending(true);
     onError(null);
+    setText('');  // the message leaves the box as soon as it is sent
     try {
       const page = await post<ChatPage>('/chat', { text: t });
       onSent(page.messages);
-      setText('');
       await refresh();
     } catch (err) {
       onError(message(err));
