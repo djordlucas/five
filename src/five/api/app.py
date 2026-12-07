@@ -112,7 +112,7 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
                 from urllib.parse import urlparse
 
                 origin_host = urlparse(origin).hostname or ""
-                own_host = (request.headers.get("host") or "").split(":")[0]
+                own_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(":")[0]
                 if origin not in origins and origin_host != own_host:
                     return JSONResponse(status_code=403, content={"error": {"message": "cross-origin write refused"}})
         return await call_next(request)

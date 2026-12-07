@@ -17,9 +17,12 @@ export default defineConfig({
     sourcemap: false,
   },
   server: {
-    proxy: { "/api": api },
+    // changeOrigin: false keeps the browser's original Host header, so five's
+    // cross-origin write check sees the same host the page was loaded from
+    // (reaching the UI by LAN IP must not look like a foreign origin).
+    proxy: { "/api": { target: api, changeOrigin: false } },
   },
   preview: {
-    proxy: { "/api": api },
+    proxy: { "/api": { target: api, changeOrigin: false } },
   },
 });
