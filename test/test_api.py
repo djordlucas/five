@@ -222,3 +222,15 @@ def test_events_stream_sse(tmp_path: Path) -> None:
             # The stream is endless; read until the first data frame.
             frame = next(f for f in r.iter_text() if f.startswith("data: "))
             assert '"turn_start"' in frame
+
+
+def test_same_origin_write_allowed_foreign_refused(tmp_path: Path) -> None:
+    with make_client(tmp_path) as c:
+        # Same-host write (the UI's origin has its own port, e.g. LAN IP:5173):
+        r = c.post("/api/v1/chat", json={"text": "hi"},
+                   headers={"Origin": "http://testserver:5173", "Host": "testserver:5555"})
+        assert r.status_code == 200
+        # Foreign origin: refused even though CORS would allow the read.
+        r = c.post("/api/v1/chat", json={"text": "hi"}, headers={"Origin": "http://evil.example"})
+        assert r.status_code == 403
+        assert "cross-origin" in r.json()["error"]["message"]
