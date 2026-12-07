@@ -18,19 +18,8 @@
   padding: var(--space-3) var(--space-6);
   background: var(--bg);
   /* The page is a centered column; the bar's background and its line span the window. */
-  box-shadow: 0 0 0 100vmax var(--bg);
-  clip-path: inset(0 -100vmax);
 }
 
-.bar::after {
-  content: '';
-  position: absolute;
-  right: -100vmax;
-  bottom: 0;
-  left: -100vmax;
-  height: 1px;
-  background: var(--border);
-}
 
 .bar .error {
   flex-basis: 100%;
@@ -402,14 +391,6 @@
   background: var(--accent);
 }
 
-.pulse::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: var(--accent);
-  animation: pulse 1.4s ease-out infinite;
-}
 
 @keyframes pulse {
   from {
@@ -496,19 +477,7 @@
   margin: 0 calc(-1 * var(--space-6)) calc(-1 * var(--space-6));
   padding: var(--space-3) var(--space-6);
   background: var(--bg);
-  /* Like the controls bar: its background and its line span the window. */
-  box-shadow: 0 0 0 100vmax var(--bg);
-  clip-path: inset(0 -100vmax);
-}
-
-.composer::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: -100vmax;
-  left: -100vmax;
-  height: 1px;
-  background: var(--border);
+  border-top: 1px solid var(--border);
 }
 
 .composer .error {
@@ -753,4 +722,14 @@
 .approvalActions {
   display: flex;
   gap: var(--space-2);
+}
+
+.expand {
+  align-self: flex-start;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: var(--text-sm);
+  padding: 0;
 }

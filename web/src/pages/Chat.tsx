@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { memo } from 'preact/compat';
 import type { Approval } from '../api/types';
 import { type ApprovalsPage, type ChatMessage, type ChatPage, get, message, post } from '../api/client';
 import { Icon } from '../components/Icon';
@@ -128,18 +129,26 @@ function liveActivity(): string {
   return '';
 }
 
-/** The person's message, on the right. */
-function You({ m }: { m: ChatMessage }) {
+/** The person's message, on the right. Memoized: the 1s status poll re-renders
+ *  the page, and re-parsing every markdown bubble each second froze the page. */
+const You = memo(function You({ m }: { m: ChatMessage }) {
   return (
     <div class={styles.you}>
       {m.content}
       <span class={styles.bubbleMeta}>you · {clock(m.at)}</span>
     </div>
   );
-}
+});
+
+/** Replies longer than this render collapsed first, so a huge dump (a pasted
+ *  page, say) doesn't block the first paint for seconds. */
+const LONG_MESSAGE_CHARS = 4000;
 
 /** Five's reply, on the left: a bubble, the thinking behind it folded. */
-function Five({ m }: { m: ChatMessage }) {
+const Five = memo(function Five({ m }: { m: ChatMessage }) {
+  const [expanded, setExpanded] = useState(false);
+  const long = m.content.length > LONG_MESSAGE_CHARS;
+  const text = long && !expanded ? m.content.slice(0, LONG_MESSAGE_CHARS) : m.content;
   return (
     <div class={styles.five}>
       {m.thinking && (
@@ -148,14 +157,19 @@ function Five({ m }: { m: ChatMessage }) {
           <pre class={styles.pre}>{m.thinking}</pre>
         </details>
       )}
-      <Markdown text={m.content} class={styles.md} />
+      <Markdown text={text} class={styles.md} />
+      {long && (
+        <button type="button" class={styles.expand} onClick={() => setExpanded(!expanded)}>
+          {expanded ? 'Show less' : `Show all ${m.content.length.toLocaleString()} chars`}
+        </button>
+      )}
       <span class={styles.bubbleMeta}>
         five · {clock(m.at)}
         {m.durationMs !== undefined && ` · ${duration(m.durationMs)}`}
       </span>
     </div>
   );
-}
+});
 
 /** Where the person writes to five. Enter sends; the reply comes back with the whole conversation. */
 function Composer({ onSent }: { onSent: (messages: ChatMessage[]) => void }) {
