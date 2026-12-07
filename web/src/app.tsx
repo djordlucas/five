@@ -3,13 +3,15 @@ import { LocationProvider, Route, Router } from 'preact-iso';
 import { Shell } from './components/Shell';
 import { startEvents, startPolling, stopEvents, stopPolling } from './live';
 import { Chat } from './pages/Chat';
+import { Config } from './pages/Config';
+import { Events } from './pages/Events';
 import { NotFound } from './pages/NotFound';
 import { Work } from './pages/Work';
 
 export function App() {
   useEffect(() => {
     startPolling();
-    startEvents();
+    void startEvents();
     return () => {
       stopPolling();
       stopEvents();
@@ -22,6 +24,8 @@ export function App() {
         <Router>
           <Route path="/" component={Chat} />
           <Route path="/work" component={Work} />
+          <Route path="/events" component={Events} />
+          <Route path="/config" component={Config} />
           <Route default component={NotFound} />
         </Router>
       </Shell>

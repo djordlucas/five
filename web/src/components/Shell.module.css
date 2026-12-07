@@ -144,6 +144,9 @@
 
 /* A page's contents, in one centered column. */
 .content {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
   min-width: 0;
   max-width: calc(1200px + 2 * var(--space-6));
   margin: 0 auto;

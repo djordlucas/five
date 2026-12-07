@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { memo } from 'preact/compat';
 import type { Approval } from '../api/types';
 import { type ApprovalsPage, type ChatMessage, type ChatPage, get, message, post } from '../api/client';
-import { Icon } from '../components/Icon';
 import { clock, duration } from '../format';
 import { events, online, refresh, resetSignal, status } from '../live';
+import { Icon } from '../components/Icon';
 import { Markdown } from '../markdown';
 import styles from './Chat.module.css';
 
@@ -13,7 +14,8 @@ export function Chat() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
-  const stick = useRef(true);
+  // Auto-scroll on new messages, as a lock toggle (on by default).
+  const [locked, setLocked] = useState<boolean>(() => localStorage.getItem('five.chat.scrollLock') !== 'off');
   const s = status.value;
 
   // The conversation once, then after every action.
@@ -52,24 +54,31 @@ export function Chat() {
     }
   };
 
-  // Follow the bottom as messages arrive and as the person writes.
+  // Follow the bottom as messages arrive, while the scroll lock is on.
   useLayoutEffect(() => {
-    if (stick.current) bottom.current?.scrollIntoView({ block: 'end' });
-  }, [messages.length]);
-  useEffect(() => {
-    const onScroll = () => {
-      const b = bottom.current?.getBoundingClientRect();
-      if (b) stick.current = b.bottom <= window.innerHeight + 120;
-    };
-    window.addEventListener('scroll', onScroll, true);
-    return () => window.removeEventListener('scroll', onScroll, true);
-  }, []);
+    if (locked) bottom.current?.scrollIntoView({ block: 'end' });
+  }, [messages.length, error, locked]);
+  const toggleLock = () =>
+    setLocked((v) => {
+      localStorage.setItem('five.chat.scrollLock', v ? 'off' : 'on');
+      return !v;
+    });
 
   const busy = s?.busy ?? false;
 
   return (
     <div class={styles.page}>
       <header class={styles.bar}>
+        <button
+          type="button"
+          class={styles.lock}
+          onClick={toggleLock}
+          aria-pressed={locked}
+          title={locked ? 'Auto-scroll on (locked) — click to unlock' : 'Auto-scroll off — click to lock'}
+          aria-label={locked ? 'Auto-scroll locked on' : 'Auto-scroll off'}
+        >
+          <Icon name={locked ? 'lock' : 'unlock'} size={16} />
+        </button>
         <div class={styles.title}>
           <h2>
             five · {s?.model ?? '…'}
@@ -95,10 +104,10 @@ export function Chat() {
           ))}
         </section>
       )}
-      {error && <p class="error">{error}</p>}
       {!loaded && <p class="muted">Loading…</p>}
       {loaded && messages.length === 0 && <p class="muted">Nothing yet. Say something below.</p>}
       {messages.map((m) => (m.role === 'user' ? <You key={m.id} m={m} /> : <Five key={m.id} m={m} />))}
+      {error && <Notice text={error} />}
       {busy && (
         <div class={styles.working} role="status" aria-live="polite">
           <div class={styles.workingHead}>
@@ -108,7 +117,17 @@ export function Chat() {
         </div>
       )}
       <div ref={bottom} />
-      <Composer onSent={setMessages} />
+      <Composer onSent={setMessages} onError={setError} />
+    </div>
+  );
+}
+
+/** An error as a message in the conversation (client-side only: a failed
+ *  turn is never persisted server-side). */
+function Notice({ text }: { text: string }) {
+  return (
+    <div class={styles.notice} role="alert">
+      {text}
     </div>
   );
 }
@@ -123,23 +142,31 @@ function liveActivity(): string {
       const calls = Array.isArray(e.toolCalls) ? (e.toolCalls as string[]) : [];
       return calls.length ? `calling ${calls.join(', ')}…` : 'thinking…';
     }
-    if (e.type === 'turn_start') return 'reading your message…';
+    if (e.type === 'turn_start') return 'processing…';
   }
   return '';
 }
 
-/** The person's message, on the right. */
-function You({ m }: { m: ChatMessage }) {
+/** The person's message, on the right. Memoized: the 1s status poll re-renders
+ *  the page, and re-parsing every markdown bubble each second froze the page. */
+const You = memo(function You({ m }: { m: ChatMessage }) {
   return (
     <div class={styles.you}>
       {m.content}
       <span class={styles.bubbleMeta}>you · {clock(m.at)}</span>
     </div>
   );
-}
+});
+
+/** Replies longer than this render collapsed first, so a huge dump (a pasted
+ *  page, say) doesn't block the first paint for seconds. */
+const LONG_MESSAGE_CHARS = 4000;
 
 /** Five's reply, on the left: a bubble, the thinking behind it folded. */
-function Five({ m }: { m: ChatMessage }) {
+const Five = memo(function Five({ m }: { m: ChatMessage }) {
+  const [expanded, setExpanded] = useState(false);
+  const long = m.content.length > LONG_MESSAGE_CHARS;
+  const text = long && !expanded ? m.content.slice(0, LONG_MESSAGE_CHARS) : m.content;
   return (
     <div class={styles.five}>
       {m.thinking && (
@@ -148,44 +175,38 @@ function Five({ m }: { m: ChatMessage }) {
           <pre class={styles.pre}>{m.thinking}</pre>
         </details>
       )}
-      <Markdown text={m.content} class={styles.md} />
+      <Markdown text={text} class={styles.md} />
+      {long && (
+        <button type="button" class={styles.expand} onClick={() => setExpanded(!expanded)}>
+          {expanded ? 'Show less' : `Show all ${m.content.length.toLocaleString()} chars`}
+        </button>
+      )}
       <span class={styles.bubbleMeta}>
         five · {clock(m.at)}
         {m.durationMs !== undefined && ` · ${duration(m.durationMs)}`}
       </span>
     </div>
   );
-}
+});
 
 /** Where the person writes to five. Enter sends; the reply comes back with the whole conversation. */
-function Composer({ onSent }: { onSent: (messages: ChatMessage[]) => void }) {
+function Composer({ onSent, onError }: { onSent: (messages: ChatMessage[]) => void; onError: (e: string | null) => void }) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const send = async () => {
     const t = text.trim();
     if (!t || sending) return;
     setSending(true);
-    setError(null);
+    onError(null);
+    setText('');  // the message leaves the box as soon as it is sent
     try {
       const page = await post<ChatPage>('/chat', { text: t });
       onSent(page.messages);
-      setText('');
       await refresh();
     } catch (err) {
-      setError(message(err));
+      onError(message(err));
     } finally {
       setSending(false);
-    }
-  };
-  const reset = async () => {
-    setError(null);
-    try {
-      const page = await post<ChatPage>('/reset');
-      onSent(page.messages);
-      await refresh();
-    } catch (err) {
-      setError(message(err));
     }
   };
   return (
@@ -210,19 +231,7 @@ function Composer({ onSent }: { onSent: (messages: ChatMessage[]) => void }) {
             }
           }}
         />
-        <div class={styles.composerActions}>
-          <button type="submit" class={styles.action} disabled={!text.trim() || sending}>
-            <Icon name="send" size={16} />
-            Send
-          </button>
-          <button type="button" class={styles.action} onClick={() => void reset()} title="Start the conversation over">
-            <Icon name="reset" size={16} />
-            Reset
-          </button>
-        </div>
       </div>
-      <span class={styles.composerHint}>Enter sends, Shift+Enter for a new line</span>
-      {error && <p class="error">{error}</p>}
     </form>
   );
 }

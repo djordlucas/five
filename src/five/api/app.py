@@ -101,12 +101,20 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
 
     @app.middleware("http")
     async def refuse_foreign_writes(request: Request, call_next):
-        # A write from another Origin is refused outright (a cross-site form
-        # cannot send JSON, but a script can — CORS alone would not stop it).
+        # A write whose Origin is a foreign site is refused outright (a
+        # cross-site form cannot send JSON, but a script can — CORS alone
+        # would not stop it). Browsers send Origin even on same-origin POSTs,
+        # and the UI is served on its own port, so "same origin" here means
+        # same host name, any port.
         if request.method != "GET":
             origin = request.headers.get("origin")
-            if origin and origin not in origins:
-                return JSONResponse(status_code=403, content={"error": {"message": "cross-origin write refused"}})
+            if origin:
+                from urllib.parse import urlparse
+
+                origin_host = urlparse(origin).hostname or ""
+                own_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(":")[0]
+                if origin not in origins and origin_host != own_host:
+                    return JSONResponse(status_code=403, content={"error": {"message": "cross-origin write refused"}})
         return await call_next(request)
 
     @app.exception_handler(ValueError)
