@@ -4,6 +4,7 @@ import type { Approval } from '../api/types';
 import { type ApprovalsPage, type ChatMessage, type ChatPage, get, message, post } from '../api/client';
 import { clock, duration } from '../format';
 import { events, online, refresh, resetSignal, status } from '../live';
+import { Icon } from '../components/Icon';
 import { Markdown } from '../markdown';
 import styles from './Chat.module.css';
 
@@ -13,7 +14,8 @@ export function Chat() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
-  const stick = useRef(true);
+  // Auto-scroll on new messages, as a lock toggle (on by default).
+  const [locked, setLocked] = useState<boolean>(() => localStorage.getItem('five.chat.scrollLock') !== 'off');
   const s = status.value;
 
   // The conversation once, then after every action.
@@ -52,24 +54,31 @@ export function Chat() {
     }
   };
 
-  // Follow the bottom as messages arrive and as the person writes.
+  // Follow the bottom as messages arrive, while the scroll lock is on.
   useLayoutEffect(() => {
-    if (stick.current) bottom.current?.scrollIntoView({ block: 'end' });
-  }, [messages.length]);
-  useEffect(() => {
-    const onScroll = () => {
-      const b = bottom.current?.getBoundingClientRect();
-      if (b) stick.current = b.bottom <= window.innerHeight + 120;
-    };
-    window.addEventListener('scroll', onScroll, true);
-    return () => window.removeEventListener('scroll', onScroll, true);
-  }, []);
+    if (locked) bottom.current?.scrollIntoView({ block: 'end' });
+  }, [messages.length, error, locked]);
+  const toggleLock = () =>
+    setLocked((v) => {
+      localStorage.setItem('five.chat.scrollLock', v ? 'off' : 'on');
+      return !v;
+    });
 
   const busy = s?.busy ?? false;
 
   return (
     <div class={styles.page}>
       <header class={styles.bar}>
+        <button
+          type="button"
+          class={styles.lock}
+          onClick={toggleLock}
+          aria-pressed={locked}
+          title={locked ? 'Auto-scroll on (locked) — click to unlock' : 'Auto-scroll off — click to lock'}
+          aria-label={locked ? 'Auto-scroll locked on' : 'Auto-scroll off'}
+        >
+          <Icon name={locked ? 'lock' : 'unlock'} size={16} />
+        </button>
         <div class={styles.title}>
           <h2>
             five · {s?.model ?? '…'}
