@@ -95,10 +95,10 @@ export function Chat() {
           ))}
         </section>
       )}
-      {error && <p class="error">{error}</p>}
       {!loaded && <p class="muted">Loading…</p>}
       {loaded && messages.length === 0 && <p class="muted">Nothing yet. Say something below.</p>}
       {messages.map((m) => (m.role === 'user' ? <You key={m.id} m={m} /> : <Five key={m.id} m={m} />))}
+      {error && <Notice text={error} />}
       {busy && (
         <div class={styles.working} role="status" aria-live="polite">
           <div class={styles.workingHead}>
@@ -108,7 +108,17 @@ export function Chat() {
         </div>
       )}
       <div ref={bottom} />
-      <Composer onSent={setMessages} />
+      <Composer onSent={setMessages} onError={setError} />
+    </div>
+  );
+}
+
+/** An error as a message in the conversation (client-side only: a failed
+ *  turn is never persisted server-side). */
+function Notice({ text }: { text: string }) {
+  return (
+    <div class={styles.notice} role="alert">
+      {text}
     </div>
   );
 }
@@ -171,22 +181,21 @@ const Five = memo(function Five({ m }: { m: ChatMessage }) {
 });
 
 /** Where the person writes to five. Enter sends; the reply comes back with the whole conversation. */
-function Composer({ onSent }: { onSent: (messages: ChatMessage[]) => void }) {
+function Composer({ onSent, onError }: { onSent: (messages: ChatMessage[]) => void; onError: (e: string | null) => void }) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const send = async () => {
     const t = text.trim();
     if (!t || sending) return;
     setSending(true);
-    setError(null);
+    onError(null);
     try {
       const page = await post<ChatPage>('/chat', { text: t });
       onSent(page.messages);
       setText('');
       await refresh();
     } catch (err) {
-      setError(message(err));
+      onError(message(err));
     } finally {
       setSending(false);
     }
@@ -214,7 +223,6 @@ function Composer({ onSent }: { onSent: (messages: ChatMessage[]) => void }) {
           }}
         />
       </div>
-      {error && <p class="error">{error}</p>}
     </form>
   );
 }
