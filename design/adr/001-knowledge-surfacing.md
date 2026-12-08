@@ -53,11 +53,15 @@ restates this map to the agent itself.
 | **Tools** (capabilities) | registry, `.five/tools/` | agent via `define_tool` + human approval | the tool list in every prompt; called directly |
 | **Events** (what happened) | `journal.db` (append-only) | everything | `/api/v1/events`, UI |
 | **Self-model** (identity, learned lessons) | kv, keys `self/*` | reflect process | the `## Self` block in every prompt |
+| **Context** (this conversation, its summary) | in the prompt itself; messages in `state.db`, summary rebuilt per turn | the context builder / compaction | implicitly — it is what the model is reading; `memory_*` holds what must outlive it |
 
 Rules that keep them distinct:
 
 - **Library = know-how ("how"), memory = facts ("what"), pages = evidence,
-  tools = capability, journal = history.** A doc never stores a fact that
+  tools = capability, journal = history, context = the present
+  conversation.** Context is ephemeral by design: when it overflows,
+  compaction folds it into a summary and pushes durable facts to
+  `memory/*` — never into the library. A doc never stores a fact that
   belongs in memory; a memory never stores a guide that belongs in the
   library. When unsure, the agent writes a library doc pointing at the memory
   key, not a copy.
