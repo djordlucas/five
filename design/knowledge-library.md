@@ -10,20 +10,17 @@ implementation design.
 ## Iteration log
 
 - **Iteration 1** — first complete pass.
-- **Iteration 3** — final pass: seed content specified (concepts.md restates
-  the ADR-001 map); `library_*` tools added to `always_tools` so the
-  waterfall never drops them; read cap = the dispatcher's spill cap, not a
-  new number; non-md files in library/ are ignored; DESIGN.md links here.
-- **Evals addendum** — validation eval cases E1–E8 (scripted model) added so
-  the design, not just the code, is checked in CI. seed content specified (concepts.md restates
-  the ADR-001 map); `library_*` tools added to `always_tools` so the
-  waterfall never drops them; read cap = the dispatcher's spill cap, not a
-  new number; non-md files in library/ are ignored; DESIGN.md links here.
 - **Iteration 2** — review pass: index serves counts/metadata only (search
   and list read the files directly, per ADR-001), so sync triggers simplify
   to startup + write/delete; list order defined (alphabetical); added
   `library_delete`; fixed the self-block test bullet; noted that a read doc
   stays in context history until compaction.
+- **Iteration 3** — final pass: seed content specified (concepts.md restates
+  the ADR-001 map); `library_*` tools added to `always_tools` so the
+  waterfall never drops them; read cap = the dispatcher's spill cap, not a
+  new number; non-md files in library/ are ignored; DESIGN.md links here.
+- **Evals addendum** — validation eval cases E1–E8 (scripted model) added so
+  the design, not just the code, is checked in CI.
 
 ## Storage layout
 
