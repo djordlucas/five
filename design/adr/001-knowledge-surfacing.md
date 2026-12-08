@@ -31,11 +31,14 @@ exposed.**
    - *Existence*: the system prompt (and the `## Self` block) states that a
      knowledge library exists and when to consult it. The library's doc count
      can ride in the self block so the model knows it is non-empty.
-   - *Access*: builtin tools `library_list`, `library_search`, `library_read`.
+   - *Access*: builtin tools `library_list`, `library_search`, `library_read`
+     (and `library_write` for adding documents).
      The model lists or searches, reads what looks relevant, applies it.
-4. **Writing**: the person drops files into `library/` (or the agent writes
-   them with a `library_write` tool later — see alternatives). Seeding of
-   built-in guides happens once, never overwriting existing files.
+4. **Writing**: anyone can add knowledge — the person drops files into
+   `library/`, and the agent can write them too via a `library_write` tool
+   (accepted: writing a doc is no more dangerous than any other file write,
+   and self-modification is allowed in this project). Seeding of built-in
+   guides happens once, never overwriting existing files.
 
 ## Consequences
 
@@ -56,6 +59,6 @@ exposed.**
 - **Vector search from day one**: deferred — needs an embedding endpoint
   (MLX serves one, Mistral doesn't by default), more moving parts; the
   word-based index over kv metadata covers the 4B case first.
-- **Agent-writable library (`library_write`)**: deferred — letting the model
-  write its own instructions is a self-modification risk; decide separately
-  (possibly behind the same approval flow as `define_tool`).
+- **Agent-writable library (`library_write`)**: accepted — equivalent to a
+  file write, and self-modification is allowed (the approval flow stays on
+  *tools* via `define_tool`, not on documents).
