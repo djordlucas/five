@@ -9,6 +9,11 @@ implementation design.
 ## Iteration log
 
 - **Iteration 1** — first complete pass.
+- **Iteration 2** — review pass: index serves counts/metadata only (search
+  and list read the files directly, per ADR-001), so sync triggers simplify
+  to startup + write/delete; list order defined (alphabetical); added
+  `library_delete`; fixed the self-block test bullet; noted that a read doc
+  stays in context history until compaction.
 
 ## Storage layout
 
@@ -37,22 +42,26 @@ Keys in `state.db`'s kv table:
 - (`library/<id>/vec` — reserved for embeddings, ADR-001)
 
 Rebuild = scan `library/*.md`, upsert keys, delete `library/<id>/*` keys
-whose file no longer exists. Triggers: app startup, after every
-`library_write`, and lazily when a read/list hits an id with no index key.
+whose file no longer exists. Triggers: app startup and after every
+`library_write` / `library_delete` only. The index feeds listing metadata
+and the self-block doc count; `library_search` and `library_list` read the
+files directly (cheap at this scale — see ADR-001).
 
 ## Tools (builtins)
 
 | Tool | Args | Returns |
 |---|---|---|
-| `library_list` | — | `- id: title [tags] (chars)` per doc, index order |
+| `library_list` | — | `- id: title [tags] (chars)` per doc, alphabetical by id |
 | `library_search` | `query` | ranked `- id (score N): snippet`, top 10 |
 | `library_read` | `id` | full document text, capped (see limits) |
-| `library_write` | `id`, `content` | confirmation; rebuilds index for that id |
+| `library_write` | `id`, `content`, `overwrite?` | confirmation; updates the index |
+| `library_delete` | `id` | confirmation; removes the file and its index keys |
 
-All four take the dispatcher's 4-arg signature. `library_read`/`library_write`
-reject ids outside `[a-z0-9][a-z0-9_.-]*` (no traversal). Write refuses to
-overwrite unless `overwrite: true` — except the seeded docs are never
-overwritten by seeding, only by explicit agent/person writes.
+All five take the dispatcher's 4-arg signature. `library_read`/`library_write`/
+`library_delete` reject ids outside `[a-z0-9][a-z0-9_.-]*` (no traversal).
+Write refuses to overwrite unless `overwrite: true`; seeding never
+overwrites existing files regardless. Writes take the store's write lock,
+so concurrent writes serialize.
 
 Search: lowercase word tokens; score = sum of per-word counts in
 title+tags+body, title hits ×3, tag hits ×2; snippet = 120 chars around the
@@ -66,7 +75,13 @@ first hit. Word-based only in v1; embeddings later swap the ranking
 - The `## Self` block gains `library: N docs` and `memory: N facts` counts
   (from the kv index / kv scan) so existence is announced centrally.
 - Nothing is injected wholesale: the waterfall is untouched; the model pays
-  context only when it reads a doc.
+  context only when it reads a doc. Note a read doc then lives in the turn's
+  history until compaction folds it — acceptable, and compaction's summary
+  keeps the durable parts.
+- Self-written docs are an accepted feedback loop (ADR-001: a doc write is a
+  file write): the model can plant a guide it later reads. Mitigation is the
+  journal — every `library_write` is a `tool_end` event, so a human can
+  audit what the agent wrote.
 
 ## Seeding
 
@@ -105,9 +120,10 @@ suggest a library doc via `library_write`.
 - unit: index build/sync (add, delete, stale keys), search ranking, id
   validation, read cap, write overwrite rules, seeding idempotency
 - dispatcher: all four tools accept the 4-arg signature
-- api: self block shows counts (via status? no — via a context build test)
+- context: a `Builder` test with a seeded library asserts the self-model
+  block carries `library: N docs` and `memory: N facts`
 
 ## Rollout
 
-One PR: library.py (storage+index+seed), 4 builtins, system prompt sentence,
+One PR: library.py (storage+index+seed), 5 builtins, system prompt sentence,
 self-block counts, tests, this design doc linked from DESIGN.md.
