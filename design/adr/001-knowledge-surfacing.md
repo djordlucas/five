@@ -40,6 +40,34 @@ exposed.**
    and self-modification is allowed in this project). Seeding of built-in
    guides happens once, never overwriting existing files.
 
+## Concept boundaries (so the model does not confuse them)
+
+One concept, one home, one access path. A seeded `library/concepts.md`
+restates this map to the agent itself.
+
+| Concept | Lives in | Written by | The model reaches it via |
+|---|---|---|---|
+| **Knowledge / skills** (know-how, guides) | `library/*.md` files + kv index | person, agent (`library_write`), seed | `library_list/search/read/write` |
+| **Memory / facts** (durable, cross-conversation) | kv, keys `memory/*` | compaction, reflect process | `memory_list` / `memory_search` |
+| **Cached pages** (evidence for verification) | `pages/*.txt` | `fetch_url` | `read_file` (+ verification flow) |
+| **Tools** (capabilities) | registry, `.five/tools/` | agent via `define_tool` + human approval | the tool list in every prompt; called directly |
+| **Events** (what happened) | `journal.db` (append-only) | everything | `/api/v1/events`, UI |
+| **Self-model** (identity, learned lessons) | kv, keys `self/*` | reflect process | the `## Self` block in every prompt |
+
+Rules that keep them distinct:
+
+- **Library = know-how ("how"), memory = facts ("what"), pages = evidence,
+  tools = capability, journal = history.** A doc never stores a fact that
+  belongs in memory; a memory never stores a guide that belongs in the
+  library. When unsure, the agent writes a library doc pointing at the memory
+  key, not a copy.
+- **The prompt names them, the tools match the names**: the same words in the
+  system prompt, the self block, and the tool names (`library_*`,
+  `memory_*`) — no synonyms.
+- **Existence is announced once, centrally** (self block: library doc count,
+  memory count, tool list) so the model always knows what exists before it
+  searches.
+
 ## Consequences
 
 - The agent's discovery path is: notice task needs know-how → `library_search`
