@@ -48,18 +48,18 @@ restates this map to the agent itself.
 | Concept | Lives in | Written by | The model reaches it via |
 |---|---|---|---|
 | **Knowledge / skills** (know-how, guides) | `library/*.md` files + kv index | person, agent (`library_write`), seed | `library_list/search/read/write` |
-| **Memory / facts** (durable, cross-conversation) | kv, keys `memory/*` | compaction, reflect process | `memory_list` / `memory_search` |
+| **Long-term memory / facts** (durable, cross-conversation) | kv, keys `memory/*` | compaction, reflect process | `memory_list` / `memory_search` |
 | **Cached pages** (evidence for verification) | `pages/*.txt` | `fetch_url` | `read_file` (+ verification flow) |
 | **Tools** (capabilities) | registry, `.five/tools/` | agent via `define_tool` + human approval | the tool list in every prompt; called directly |
 | **Events** (what happened) | `journal.db` (append-only) | everything | `/api/v1/events`, UI |
 | **Self-model** (identity, learned lessons) | kv, keys `self/*` | reflect process | the `## Self` block in every prompt |
-| **Context** (this conversation, its summary) | in the prompt itself; messages in `state.db`, summary rebuilt per turn | the context builder / compaction | implicitly — it is what the model is reading; `memory_*` holds what must outlive it |
+| **Short-term memory / context** (this conversation, its summary) | in the prompt itself; messages in `state.db`, summary rebuilt per turn | the context builder / compaction | implicitly — it is what the model is reading; `memory_*` holds what must outlive it |
 
 Rules that keep them distinct:
 
 - **Library = know-how ("how"), memory = facts ("what"), pages = evidence,
-  tools = capability, journal = history, context = the present
-  conversation.** Context is ephemeral by design: when it overflows,
+  tools = capability, journal = history, context = short-term memory (the
+  present conversation).** Context is ephemeral by design: when it overflows,
   compaction folds it into a summary and pushes durable facts to
   `memory/*` — never into the library. A doc never stores a fact that
   belongs in memory; a memory never stores a guide that belongs in the
