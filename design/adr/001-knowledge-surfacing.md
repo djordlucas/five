@@ -89,6 +89,34 @@ Rules that keep them distinct:
   library costs nothing until read.
 - Embeddings remain an option inside the index, not a requirement.
 
+## Challenge: is memory alone enough?
+
+Question raised in review: with good tooling and context management, could
+kv memory (`memory/*` + `memory_search`) be the *only* knowledge surface?
+
+**What memory-only does well:** facts and lessons are small, atomic, and
+text-searchable — exactly what kv is for. And context management can do
+better than tool-time search: the context builder could inject the top-k
+relevant memories into every prompt (retrieval at build time), so the model
+never has to remember to search. That removes the "model forgets to look"
+failure mode entirely, at the cost of prompt space.
+
+**Where memory-only breaks down:** long-form know-how. A guide (how
+`define_tool` works, the verification protocol, a skill like "how we run
+experiments") is hundreds of lines. As kv values: no editor workflow, no
+diffs, no partial reads — the model must pull the whole entry or nothing,
+paying context every time. As files: greppable, diffable, readable in
+pieces, and the model pays only when it actually reads (`library_read`).
+
+**Verdict:** memory-only is adequate for *facts*; it is not adequate for
+*guides*. The split in the concept map stands, but with a sharper rule:
+**memory is the default surface; the library exists for documents too big
+or too structured for kv.** A memory entry may hold a pointer
+(`see library/define-tool`) instead of a copy. If retrieval-at-build-time
+(injecting top-k memories into the prompt) is added later, it complements
+rather than replaces the library: it serves facts automatically, the model
+still pulls guides on demand.
+
 ## Alternatives considered
 
 - **System-prompt injection of all knowledge**: rejected — stale, unbounded
