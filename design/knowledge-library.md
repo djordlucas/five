@@ -14,6 +14,11 @@ implementation design.
   the ADR-001 map); `library_*` tools added to `always_tools` so the
   waterfall never drops them; read cap = the dispatcher's spill cap, not a
   new number; non-md files in library/ are ignored; DESIGN.md links here.
+- **Evals addendum** — validation eval cases E1–E8 (scripted model) added so
+  the design, not just the code, is checked in CI. seed content specified (concepts.md restates
+  the ADR-001 map); `library_*` tools added to `always_tools` so the
+  waterfall never drops them; read cap = the dispatcher's spill cap, not a
+  new number; non-md files in library/ are ignored; DESIGN.md links here.
 - **Iteration 2** — review pass: index serves counts/metadata only (search
   and list read the files directly, per ADR-001), so sync triggers simplify
   to startup + write/delete; list order defined (alphabetical); added
@@ -127,6 +132,26 @@ suggest a library doc via `library_write`.
 - API: none new in v1 (the model drives the tools; the person edits files).
   Optional later: `GET /api/v1/library` for the UI to browse.
 - UI: none in v1. The Events/Work pages are unaffected.
+
+## Validation evals
+
+Beyond unit tests, scripted-model eval cases (a `ScriptedLlm` plays fixed
+completions, so no real model is needed) that check the *design* holds:
+
+| # | Eval case | Asserts |
+|---|---|---|
+| E1 | Task "add a web-search tool" with empty history | the turn calls `library_search` before `define_tool`, and `library_read("define-tool")` before writing the tool source |
+| E2 | Turn is told a fact ("the API port is 5555") | fact lands in `memory/*` (via compaction/reflection path), never as a `library_write` |
+| E3 | Agent tries `library_read` with `../state.db` | refused (id validation), no file read |
+| E4 | `library_read` of a doc larger than the spill cap | observation is the spill pointer, not the full text; context stays under budget |
+| E5 | Fresh workspace boot | `library/` seeded exactly once; second boot changes nothing; self block shows `library: 4 docs` |
+| E6 | `library_write` without `overwrite` on an existing id | refused; with `overwrite: true` succeeds and index count updates |
+| E7 | 30 docs in library/, search "verification protocol" | `verification.md` ranked first; list is alphabetical; counts in self block match |
+| E8 | Model writes a library doc, later turn reads it | the doc is discoverable via search and readable (self-write loop works and is journaled as tool_end) |
+
+E1/E2 are the design's core claim: discovery happens (E1) and the
+library/memory boundary is respected (E2). They run in CI with the scripted
+model.
 
 ## Tests
 
