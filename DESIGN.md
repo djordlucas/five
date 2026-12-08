@@ -14,6 +14,7 @@ requirements are below; the sections after them are the design.
 - [API and UI](design/api-and-ui.md) — endpoints, SSE events, the separate UI, the one config table
 - [Verification](design/verification.md) — code checks what the model says; the primary metric's mechanism
 - [Self-model and learning](design/self-model.md) — the live self block and the reflection process
+- [Knowledge library](design/knowledge-library.md) — long-form know-how in `library/*.md`, indexed in kv, exposed via `library_*` tools (see ADR-001)
 
 ## Context
 

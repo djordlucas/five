@@ -1,6 +1,7 @@
 # The knowledge library (design)
 
-Builds on [ADR-001](adr/001-knowledge-surfacing.md). The library is where
+Status: designed, not implemented. Extends [ADR-001](adr/001-knowledge-surfacing.md)
+(decision + concept map); this document is the full implementation design. The library is where
 long-form know-how lives: `<workspace>/library/<id>.md`, one markdown
 document per id. Facts stay in kv memory (`memory/*`); the library is only
 for documents too big or too structured for kv. This document is the full
@@ -9,6 +10,10 @@ implementation design.
 ## Iteration log
 
 - **Iteration 1** — first complete pass.
+- **Iteration 3** — final pass: seed content specified (concepts.md restates
+  the ADR-001 map); `library_*` tools added to `always_tools` so the
+  waterfall never drops them; read cap = the dispatcher's spill cap, not a
+  new number; non-md files in library/ are ignored; DESIGN.md links here.
 - **Iteration 2** — review pass: index serves counts/metadata only (search
   and list read the files directly, per ADR-001), so sync triggers simplify
   to startup + write/delete; list order defined (alphabetical); added
@@ -85,15 +90,23 @@ first hit. Word-based only in v1; embeddings later swap the ranking
 
 ## Seeding
 
-On app startup, if `library/` has no `*.md` files, write the built-in guides
-(`concepts.md`, `define-tool.md`, `memory.md`, `verification.md`). Never
-overwrite existing files. Seeding is idempotent and cheap.
+On app startup, if `library/` has no `*.md` files, write the built-in guides:
+
+- `concepts.md` — the ADR-001 concept map in prose (library vs short-term
+  context vs long-term memory vs pages vs tools vs journal vs self-model),
+  so the agent reads the map with the same tools it uses for everything else
+- `define-tool.md`, `memory.md`, `verification.md` — the know-how guides
+
+Never overwrite existing files. Seeding is idempotent and cheap. Non-`.md`
+files in `library/` are ignored by the index and search.
 
 ## Limits and safety
 
-- `library_read` caps at 20k chars like other tool output; past the cap the
-  result spills to `.five/spill/` and the observation says where (same as
-  dispatcher spill).
+- `library_read` caps at the dispatcher's spill cap (same as any tool
+  output); past the cap the result spills to `.five/spill/` and the
+  observation says where.
+- `library_*` tools are in `always_tools`, so the waterfall's tool cap
+  (TOOL_TOP_N) never drops them — the library must always be reachable.
 - `library_write` caps content at 100k chars (it goes into a prompt later
   via read, and into kv metadata).
 - ids are filename-safe (regex above); no path traversal, no symlink games
