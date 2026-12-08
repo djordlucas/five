@@ -22,11 +22,14 @@ exposed.**
    document per id, human-readable and editable with any editor. Files are the
    source of truth; nothing else needs to be reconstructed from them.
 2. **The index is metadata in `kv`** (keys `library/<id>/{title,tags,chars,
-   indexed_at}`), rebuilt by scanning `library/` — cheap, no embeddings
-   required to start. Search is word-based over title/tags/body (`library_search`).
-   If word search proves insufficient, embeddings/vector search plug into the
-   same index keys (`library/<id>/vec`) without changing the file layout —
-   the store just gains a vector column/entry and the search tool ranks by it.
+   indexed_at}`), rebuilt by scanning `library/` at startup, after every
+   `library_write`, and lazily on read (stale keys for deleted files are
+   dropped on rebuild). The index serves listing and the self-block doc
+   count. `library_search` is word-based over title/tags/body — at this
+   scale it scans the files directly, which is cheap; if that proves
+   insufficient, embeddings plug into the same index keys
+   (`library/<id>/vec`) and the search tool ranks by vector instead,
+   without changing the file layout.
 3. **Two surfaces, both explicit**:
    - *Existence*: the system prompt (and the `## Self` block) states that a
      knowledge library exists and when to consult it. The library's doc count
@@ -34,6 +37,8 @@ exposed.**
    - *Access*: builtin tools `library_list`, `library_search`, `library_read`
      (and `library_write` for adding documents).
      The model lists or searches, reads what looks relevant, applies it.
+     `library_read` caps output like any tool result (spill to a file past
+     the cap), so a huge doc cannot blow the context window.
 4. **Writing**: anyone can add knowledge — the person drops files into
    `library/`, and the agent can write them too via a `library_write` tool
    (accepted: writing a doc is no more dangerous than any other file write,
@@ -47,17 +52,19 @@ restates this map to the agent itself.
 
 | Concept | Lives in | Written by | The model reaches it via |
 |---|---|---|---|
-| **Knowledge / skills** (know-how, guides) | `library/*.md` files + kv index | person, agent (`library_write`), seed | `library_list/search/read/write` |
+| **Library / knowledge** (know-how, guides) | `library/*.md` files + kv index | person, agent (`library_write`), seed | `library_list/search/read/write` — note: `library_write` is the only file-write path today |
 | **Long-term memory / facts** (durable, cross-conversation) | kv, keys `memory/*` | compaction, reflect process | `memory_list` / `memory_search` |
 | **Cached pages** (evidence for verification) | `pages/*.txt` | `fetch_url` | `read_file` (+ verification flow) |
 | **Tools** (capabilities) | registry, `.five/tools/` | agent via `define_tool` + human approval | the tool list in every prompt; called directly |
-| **Events** (what happened) | `journal.db` (append-only) | everything | `/api/v1/events`, UI |
+| **Events** (what happened) | `journal.db` (append-only) | everything | the person via `/api/v1/events` + UI; the model sees its own turn's events in context |
 | **Self-model** (identity, learned lessons) | kv, keys `self/*` | reflect process | the `## Self` block in every prompt |
 | **Short-term memory / context** (this conversation, its summary) | in the prompt itself; messages in `state.db`, summary rebuilt per turn | the context builder / compaction | implicitly — it is what the model is reading; `memory_*` holds what must outlive it |
 
 Rules that keep them distinct:
 
-- **Library = know-how ("how"), memory = facts ("what"), pages = evidence,
+- **Library = know-how ("how") — the word is "library" everywhere: the
+  directory, the tool prefix, the prompt. "Knowledge" is only prose.**,
+  memory = facts ("what"), pages = evidence,
   tools = capability, journal = history, context = short-term memory (the
   present conversation).** Context is ephemeral by design: when it overflows,
   compaction folds it into a summary and pushes durable facts to
