@@ -205,6 +205,18 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
         gid = str(body.get("id", "")).strip() or f"goal-{journal.last_seq() + 1}"
         return store.goal_create(gid, description)
 
+    @app.get("/api/v1/library")
+    def library_list() -> dict:
+        from ..library import list_docs
+
+        return {"docs": list_docs(cfg.workspace)}
+
+    @app.get("/api/v1/library/{doc_id}")
+    def library_get(doc_id: str) -> dict:
+        from ..library import read_doc
+
+        return {"id": doc_id, "content": read_doc(cfg.workspace, doc_id)}
+
     @app.get("/api/v1/approvals")
     def approvals_list(status: str = "pending") -> dict:
         selfmod = getattr(app.state, "selfmod", None)

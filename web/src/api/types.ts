@@ -89,3 +89,19 @@ export interface Goal {
 export interface GoalsPage {
   goals: Goal[];
 }
+
+/** One library document's metadata (GET /api/v1/library). */
+export interface LibraryDoc {
+  id: string;
+  title: string;
+  tags: string;
+  chars: number;
+}
+
+export interface LibraryPage {
+  docs: LibraryDoc[];
+}
+
+export interface LibraryDocFull extends LibraryDoc {
+  content: string;
+}

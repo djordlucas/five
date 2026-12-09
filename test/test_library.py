@@ -103,3 +103,29 @@ def test_vector_search_ranks_by_embedding(tmp_path: Path) -> None:
     store2 = Store(tmp_path / "state2.db")
     hits = search_docs_vector(tmp_path, store2, "verification protocol", FakeEmbedder())
     assert hits and hits[0]["id"] == "verification"
+
+
+def test_write_reembeds_when_embedder_wired(tmp_path: Path) -> None:
+    from five.library import index_vectors, write_doc
+
+    store = Store(tmp_path / "state.db")
+    seed_library(tmp_path)
+    emb = FakeEmbedder()
+    index_vectors(tmp_path, store, emb)
+    write_doc(tmp_path, store, "pasta", "# Pasta\n\nBoil the pasta.\n", embedder=emb)
+    assert store.kv_get("library/pasta/vec") is not None
+    hits = __import__("five.library", fromlist=["search_docs_vector"]).search_docs_vector(
+        tmp_path, store, "boil pasta", emb)
+    assert hits[0]["id"] == "pasta"
+
+
+def test_hybrid_ranking_blends_vector_and_word(tmp_path: Path) -> None:
+    from five.library import search_docs_vector
+
+    store = Store(tmp_path / "state.db")
+    seed_library(tmp_path)
+    (tmp_path / "library" / "pasta.md").write_text("# Pasta\ntags: food\n\nBoil the pasta.\n")
+    emb = FakeEmbedder()
+    __import__("five.library", fromlist=["index_vectors"]).index_vectors(tmp_path, store, emb)
+    hits = search_docs_vector(tmp_path, store, "verify a claim", emb)
+    assert hits[0]["id"] == "verification"

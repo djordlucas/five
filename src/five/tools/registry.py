@@ -152,7 +152,8 @@ def _builtin_library_write(args: dict, workspace: Path, store=None, ctx=None) ->
         raise ValueError("id is required")
     if not content:
         raise ValueError("content is required")
-    return write_doc(workspace, store, doc_id, content, overwrite=bool(args.get("overwrite", False)))
+    embedder = getattr(ctx, "embedder", None) if ctx is not None else None
+    return write_doc(workspace, store, doc_id, content, overwrite=bool(args.get("overwrite", False)), embedder=embedder)
 
 
 def _builtin_library_delete(args: dict, workspace: Path, store=None, ctx=None) -> str:
@@ -164,6 +165,22 @@ def _builtin_library_delete(args: dict, workspace: Path, store=None, ctx=None) -
     if not doc_id:
         raise ValueError("id is required")
     return delete_doc(workspace, store, doc_id)
+
+
+def _builtin_memory_write(args: dict, workspace: Path, store=None, ctx=None) -> str:
+    """Store one durable fact under memory/. Facts go here, not the library."""
+    if store is None:
+        raise ValueError("no store wired")
+    fact = str(args.get("fact") or "").strip()
+    if not fact:
+        raise ValueError("fact is required")
+    if len(fact) > 4000:
+        raise ValueError("a fact is at most 4000 characters")
+    from ..state.journal import utcnow
+
+    key = f"memory/{utcnow()}/{fact[:40]}"
+    store.kv_set(key, fact)
+    return f"saved {key}"
 
 
 BUILTINS: dict[str, tuple[ToolSpec, object]] = {
@@ -192,6 +209,11 @@ BUILTINS: dict[str, tuple[ToolSpec, object]] = {
         ToolSpec("library_delete", "Delete a library document by id.",
                  {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}),
         _builtin_library_delete,
+    ),
+    "memory_write": (
+        ToolSpec("memory_write", "Store one durable fact in long-term memory (kv memory/*). Facts go here, not the library.",
+                 {"type": "object", "properties": {"fact": {"type": "string"}}, "required": ["fact"]}),
+        _builtin_memory_write,
     ),
     "memory_list": (
         ToolSpec("memory_list", "List durable memories and facts persisted by compaction/reflection (most recent keys first).",

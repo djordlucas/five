@@ -185,3 +185,16 @@ def test_E9_vector_search_when_embeddings_configured(tmp_path: Path) -> None:
     # without embedder -> word search still works
     out = impl({"query": "verification protocol"}, tmp_path, store, None)
     assert "verification" in out.splitlines()[0]
+
+
+def test_E10_memory_write_stores_fact(tmp_path: Path) -> None:
+    store, _, _ = make_env(tmp_path)
+    impl = BUILTINS["memory_write"][1]
+    out = impl({"fact": "the API port is 5555"}, tmp_path, store, None)
+    assert out.startswith("saved memory/")
+    assert store.kv_list("memory/") and "5555" in next(iter(store.kv_list("memory/").values()))
+    try:
+        impl({"fact": "x" * 5000}, tmp_path, store, None)
+        raise AssertionError("overlong fact must be refused")
+    except ValueError:
+        pass

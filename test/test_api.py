@@ -235,3 +235,13 @@ def test_same_origin_write_allowed_foreign_refused(tmp_path: Path) -> None:
         r = c.post("/api/v1/chat", json={"text": "hi"}, headers={"Origin": "http://evil.example"})
         assert r.status_code == 403
         assert "cross-origin" in r.json()["error"]["message"]
+
+
+def test_library_endpoints(tmp_path: Path) -> None:
+    with make_client(tmp_path) as c:
+        docs = c.get("/api/v1/library").json()["docs"]
+        ids = [d["id"] for d in docs]
+        assert "define-tool" in ids
+        doc = c.get("/api/v1/library/define-tool").json()
+        assert "stdin" in doc["content"]
+        assert c.get("/api/v1/library/../state.db").status_code in (400, 404)

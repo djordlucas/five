@@ -143,15 +143,19 @@ def _vec(store: Store, doc_id: str) -> list[float] | None:
 
 
 def search_docs_vector(workspace: Path, store: Store, query: str, embedder, limit: int = 10) -> list[dict]:
-    """Vector search: cosine over `library/<id>/vec`; falls back to word
-    search for docs without a vector."""
+    """Hybrid search: 0.7 * cosine over `library/<id>/vec` + 0.3 * normalized
+    word score. Falls back to pure word search when no vectors are indexed."""
     from .llm.embed import cosine
 
     qv = embedder.embed([query])[0]
+    word = {h["id"]: h["score"] for h in search_docs(workspace, query, limit=1000)}
+    max_word = max(word.values()) if word else 1
     scored = []
     for p in _doc_files(workspace):
         v = _vec(store, p.stem)
-        score = cosine(qv, v) if v else 0.0
+        cos = cosine(qv, v) if v else 0.0
+        w = (word.get(p.stem, 0) / max_word) if word else 0.0
+        score = 0.7 * cos + 0.3 * w
         scored.append({"id": p.stem, "score": round(score, 4), "snippet": ""})
     scored.sort(key=lambda h: -h["score"])
     out = [h for h in scored if h["score"] > 0][:limit]
@@ -210,7 +214,8 @@ def read_doc(workspace: Path, doc_id: str) -> str:
 # -- write / delete / seed --
 
 
-def write_doc(workspace: Path, store: Store, doc_id: str, content: str, overwrite: bool = False) -> str:
+def write_doc(workspace: Path, store: Store, doc_id: str, content: str, overwrite: bool = False,
+              embedder=None) -> str:
     if not ID_RE.fullmatch(doc_id):
         raise ValueError(f"invalid library id {doc_id!r}")
     if len(content) > WRITE_CAP_CHARS:
@@ -221,6 +226,10 @@ def write_doc(workspace: Path, store: Store, doc_id: str, content: str, overwrit
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content)
     rebuild_index(workspace, store)
+    if embedder is not None:
+        import json as _json
+
+        store.kv_set(f"library/{doc_id}/vec", _json.dumps(embedder.embed([content[:4000]])[0]))
     return f"wrote library/{doc_id}.md ({len(content)} chars)"
 
 

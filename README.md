@@ -95,6 +95,8 @@ JSON over HTTP; writes need `content-type: application/json`.
 | GET | `/api/v1/processes` | the scheduled processes: `{processes: [{id, kind, state, nextAt, failures, …}]}` |
 | GET | `/api/v1/goals` | the goals: `{goals: [{id, description, status, parentId?}]}` |
 | POST | `/api/v1/goals` | create one: `{id?, description}` — the tick gives each active goal a `pursue` process (id = goal id) |
+| GET | `/api/v1/library` | the knowledge library's documents: `{docs: [{id, title, tags, chars}]}` |
+| GET | `/api/v1/library/{id}` | one document's full content: `{id, content}` |
 | GET | `/api/v1/approvals?status=pending` | pending tool activations (from `define_tool`) |
 | POST | `/api/v1/approvals/{id}` | decide one: `{decision: "approved"|"refused", by?}` — approved tools are hot-loaded |
 
@@ -115,7 +117,7 @@ JSON over HTTP; writes need `content-type: application/json`.
 | `src/five/verify.py` | the verification checker: pure functions over (claim, cached page); fetched pages are cached under `pages/` |
 | `src/five/tools/` | the tool registry (hot-loaded `.five/tools/`), built-ins, dispatcher (parallel calls, retries, spill), `LocalExecutor` |
 | `harness/` | the news-desk protocol runner: a 30-min experiment run over the HTTP API, reporting code-verified claim counts |
-| `web/` | the web UI (Preact + Vite), served separately: Chat (live turn view over the SSE event stream, approvals) and Work (goals, processes, pause/resume) |
+| `web/` | the web UI (Preact + Vite), served separately: Chat, Work, Events, Library, Config |
 | `test/` | pytest, with the model stubbed — nothing calls a real model |
 | `Containerfile`, `compose.yaml`, `Makefile` | the container setup and the everyday commands |
 | `docs/` | the logo |
