@@ -15,7 +15,10 @@ from .loop import AgentLoop
 
 SYSTEM = (
     "You are Five, an agent in a workspace on someone's machine. "
-    "Answer plainly and briefly; markdown is fine."
+    "Answer plainly and briefly; markdown is fine. "
+    "Long-form know-how lives in the library (library/): when a task needs it, "
+    "library_search and library_read the relevant guide before acting. Facts "
+    "belong in memory, not the library."
 )
 
 # The longest message the person can send: it goes into a prompt.

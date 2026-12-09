@@ -9,6 +9,7 @@ waterfall caps it (SELF_MODEL_CAP) and drops it when the budget is tight.
 
 from datetime import datetime, timezone
 
+from .library import doc_count
 from .state.store import Store
 
 SELF_PREFIX = "self/"
@@ -31,6 +32,8 @@ def self_model_block(store: Store, tool_names: list[str], agent_id: str = "five"
         value = store.kv_get(key)
         if value:
             lines.append(f"- {key[len(SELF_PREFIX):]}: {value}")
+    lines.append(f"- library: {doc_count(store)} docs")
+    lines.append(f"- memory: {len(store.kv_list('memory/'))} facts")
     learned = store.kv_list("self/learned/")
     for key in sorted(learned)[-5:]:
         lines.append(f"- learned: {learned[key]}")

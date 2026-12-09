@@ -101,7 +101,88 @@ async def _builtin_define_tool(args: dict, workspace: Path, store=None, ctx=None
     return await ctx.selfmod.define_tool(args)
 
 
+def _builtin_library_list(args: dict, workspace: Path, store=None, ctx=None) -> str:
+    from ..library import list_docs
+
+    docs = list_docs(workspace)
+    if not docs:
+        return "(the library is empty)"
+    return "\n".join(f"- {d['id']}: {d['title']} [{d['tags']}] ({d['chars']} chars)" for d in docs)
+
+
+def _builtin_library_search(args: dict, workspace: Path, store=None, ctx=None) -> str:
+    from ..library import search_docs
+
+    query = str(args.get("query") or "").strip()
+    if not query:
+        raise ValueError("query is required")
+    hits = search_docs(workspace, query)
+    if not hits:
+        return "(no matches)"
+    return "\n".join(f"- {h['id']} (score {h['score']}): {h['snippet']}" for h in hits)
+
+
+def _builtin_library_read(args: dict, workspace: Path, store=None, ctx=None) -> str:
+    from ..library import read_doc
+
+    doc_id = str(args.get("id") or "").strip()
+    if not doc_id:
+        raise ValueError("id is required")
+    return read_doc(workspace, doc_id)
+
+
+def _builtin_library_write(args: dict, workspace: Path, store=None, ctx=None) -> str:
+    from ..library import write_doc
+
+    if store is None:
+        raise ValueError("no store wired")
+    doc_id = str(args.get("id") or "").strip()
+    content = str(args.get("content") or "")
+    if not doc_id:
+        raise ValueError("id is required")
+    if not content:
+        raise ValueError("content is required")
+    return write_doc(workspace, store, doc_id, content, overwrite=bool(args.get("overwrite", False)))
+
+
+def _builtin_library_delete(args: dict, workspace: Path, store=None, ctx=None) -> str:
+    from ..library import delete_doc
+
+    if store is None:
+        raise ValueError("no store wired")
+    doc_id = str(args.get("id") or "").strip()
+    if not doc_id:
+        raise ValueError("id is required")
+    return delete_doc(workspace, store, doc_id)
+
+
 BUILTINS: dict[str, tuple[ToolSpec, object]] = {
+    "library_list": (
+        ToolSpec("library_list", "List the knowledge library (long-form guides in library/): id, title, tags, size. Facts live in memory_*, not here.",
+                 {"type": "object", "properties": {}, "required": []}),
+        _builtin_library_list,
+    ),
+    "library_search": (
+        ToolSpec("library_search", "Search the knowledge library by text; ranked ids with snippets. Read one with library_read.",
+                 {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}),
+        _builtin_library_search,
+    ),
+    "library_read": (
+        ToolSpec("library_read", "Read one library document in full by id (from library_list / library_search). Output is capped like any tool result.",
+                 {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}),
+        _builtin_library_read,
+    ),
+    "library_write": (
+        ToolSpec("library_write", "Write a library document (markdown) by id. Refuses to overwrite unless overwrite=true. For long-form know-how — facts belong in memory.",
+                 {"type": "object", "properties": {"id": {"type": "string"}, "content": {"type": "string"},
+                                 "overwrite": {"type": "boolean"}}, "required": ["id", "content"]}),
+        _builtin_library_write,
+    ),
+    "library_delete": (
+        ToolSpec("library_delete", "Delete a library document by id.",
+                 {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}),
+        _builtin_library_delete,
+    ),
     "memory_list": (
         ToolSpec("memory_list", "List durable memories and facts persisted by compaction/reflection (most recent keys first).",
                  {"type": "object", "properties": {"limit": {"type": "integer"}}, "required": []}),

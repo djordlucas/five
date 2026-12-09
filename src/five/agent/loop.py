@@ -150,8 +150,9 @@ class AgentLoop:
         if self.store is not None:
             names = [t.name for t in self.dispatcher.registry.specs()]
             self_model = self_model_block(self.store, names)
+        always = {t for t in ("library_list", "library_search", "library_read", "library_write", "library_delete")}
         return BuildInput(system_core=system, tools=tools, history=history,
-                          summary=summary, scratchpad=[], self_model=self_model)
+                          summary=summary, scratchpad=[], self_model=self_model, always_tools=always)
 
     def _estimate(self, system: str, summary: str, history: list[Message]) -> int:
         return estimate_tokens(system) + estimate_tokens(summary) + sum(message_tokens(m) for m in history)

@@ -61,8 +61,12 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
     import sqlite3
 
     cfg.home.mkdir(parents=True, exist_ok=True)
+    from ..library import rebuild_index, seed_library
+
+    seed_library(cfg.workspace)
     journal = Journal(sqlite3.connect(cfg.db, check_same_thread=False))
     store = Store(cfg.state_db)
+    rebuild_index(cfg.workspace, store)
     if agent is not None and agent.journal is None:
         agent.journal = journal
     _selfmod = None

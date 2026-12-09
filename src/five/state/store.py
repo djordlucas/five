@@ -89,6 +89,11 @@ class Store:
         row = self.conn.execute("SELECT value FROM kv WHERE key = ?", (key,)).fetchone()
         return row[0] if row else None
 
+    def kv_delete_prefix(self, prefix: str) -> None:
+        with self._write:
+            self.conn.execute("DELETE FROM kv WHERE key LIKE ?", (prefix + "%",))
+            self.conn.commit()
+
     def kv_list(self, prefix: str = "") -> dict[str, str]:
         rows = self.conn.execute("SELECT key, value FROM kv WHERE key LIKE ?", (prefix + "%",)).fetchall()
         return {r[0]: r[1] for r in rows}
