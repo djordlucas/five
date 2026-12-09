@@ -57,5 +57,9 @@ ui-host:
 mlx:
 	$(MLX) --model $(MLX_MODEL) --port 8080
 
+# Second MLX server with an embedding model, for the library's vector search.
+mlx-embed:
+	$(MLX) --model mlx-community/Qwen3-Embedding-0.6B-4bit --port 9092
+
 clean:
 	$(COMPOSE) down --volumes --remove-orphans

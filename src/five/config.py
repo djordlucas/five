@@ -65,6 +65,8 @@ class Config:
     # (FIVE_EMBED_ENDPOINT + FIVE_EMBED_MODEL). Empty = word search only.
     embed_endpoint: str
     embed_model: str
+    # Cap on long-term memory entries (memory/*); reflect prunes to this.
+    memory_cap: int
 
     @property
     def endpoint(self) -> str:
@@ -124,6 +126,7 @@ def load_config(env: dict[str, str] | None = None) -> Config:
         cors_origins=env.get("FIVE_CORS_ORIGINS") or CORS_ORIGINS,
         embed_endpoint=env.get("FIVE_EMBED_ENDPOINT") or "",
         embed_model=env.get("FIVE_EMBED_MODEL") or "",
+        memory_cap=positive(env.get("FIVE_MEMORY_CAP"), 5000, "FIVE_MEMORY_CAP"),
     )
 
 

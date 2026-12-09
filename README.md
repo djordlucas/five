@@ -71,6 +71,7 @@ environment only; `.env.example` lists every variable:
 | `FIVE_MAX_STEPS` | `12` | model calls per turn |
 | `FIVE_TICK_MS` | `1000` | scheduler tick interval |
 | `FIVE_EMBED_ENDPOINT` / `FIVE_EMBED_MODEL` | unset | optional embeddings endpoint/model for the library's vector search; unset = word search only |
+| `FIVE_MEMORY_CAP` | `5000` | cap on long-term memory entries (`memory/*`); reflect prunes to this |
 | `FIVE_TOKEN_BUDGET_PER_RUN` | `0` (unlimited) | per-run token budget, enforced by the queue |
 | `FIVE_TOOL_EXECUTOR` | `podman` | `podman` (production) or `local` (dev/test; refused on non-loopback API) |
 | `FIVE_WORKSPACE` | current directory (podman: `/workspace`) | where everything lives, under `.five/` |

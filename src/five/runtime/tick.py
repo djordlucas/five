@@ -213,7 +213,7 @@ class Ticker:
                 self.store.kv_set(f"self/learned/{span}/{i}", lesson)
             from ..library import prune_memory
 
-            pruned = prune_memory(self.store)
+            pruned = prune_memory(self.store, keep=self.cfg.memory_cap)
             # demote: a memory that just duplicates a learned lesson moves
             # entirely to self/learned — facts and lessons share no content
             learned_vals = set(self.store.kv_list("self/learned/").values())
