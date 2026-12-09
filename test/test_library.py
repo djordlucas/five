@@ -146,7 +146,3 @@ def test_prune_memory_dedups_and_caps(tmp_path: Path) -> None:
     out = prune_memory(store, keep=200)
     assert out["evicted"] == 52  # 252 total - 200 kept
     assert len(store.kv_list("memory/")) == 200
-
-
-def test_library_search_endpoint_query(tmp_path: Path) -> None:
-    pass  # covered in test_api
