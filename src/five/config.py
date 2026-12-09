@@ -61,6 +61,10 @@ class Config:
     api_addr: str
     # Origins the API answers cross-origin (the separate UI's); comma-separated.
     cors_origins: str
+    # Optional embeddings endpoint for the library's vector search
+    # (FIVE_EMBED_ENDPOINT + FIVE_EMBED_MODEL). Empty = word search only.
+    embed_endpoint: str
+    embed_model: str
 
     @property
     def endpoint(self) -> str:
@@ -118,6 +122,8 @@ def load_config(env: dict[str, str] | None = None) -> Config:
         state_db=home / "state.db",
         api_addr=api_addr,
         cors_origins=env.get("FIVE_CORS_ORIGINS") or CORS_ORIGINS,
+        embed_endpoint=env.get("FIVE_EMBED_ENDPOINT") or "",
+        embed_model=env.get("FIVE_EMBED_MODEL") or "",
     )
 
 

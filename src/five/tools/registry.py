@@ -111,15 +111,19 @@ def _builtin_library_list(args: dict, workspace: Path, store=None, ctx=None) -> 
 
 
 def _builtin_library_search(args: dict, workspace: Path, store=None, ctx=None) -> str:
-    from ..library import search_docs
+    from ..library import search_docs, search_docs_vector
 
     query = str(args.get("query") or "").strip()
     if not query:
         raise ValueError("query is required")
-    hits = search_docs(workspace, query)
+    embedder = getattr(ctx, "embedder", None) if ctx is not None else None
+    if embedder is not None and store is not None:
+        hits = search_docs_vector(workspace, store, query, embedder)
+    else:
+        hits = search_docs(workspace, query)
     if not hits:
         return "(no matches)"
-    return "\n".join(f"- {h['id']} (score {h['score']}): {h['snippet']}" for h in hits)
+    return "\n".join(f"- {h['id']} (score {h['score']}): {h['snippet']}".rstrip(": ") for h in hits)
 
 
 def _builtin_library_read(args: dict, workspace: Path, store=None, ctx=None) -> str:
@@ -163,7 +167,7 @@ BUILTINS: dict[str, tuple[ToolSpec, object]] = {
         _builtin_library_list,
     ),
     "library_search": (
-        ToolSpec("library_search", "Search the knowledge library by text; ranked ids with snippets. Read one with library_read.",
+        ToolSpec("library_search", "Search the knowledge library (vector when embeddings are configured, else word match); ranked ids with snippets. Read one with library_read.",
                  {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}),
         _builtin_library_search,
     ),

@@ -69,3 +69,37 @@ def test_write_overwrite_and_delete_sync_index(env: tuple[Path, Store]) -> None:
     assert store.kv_list("library/concepts/") == {}
     with pytest.raises(ValueError):
         write_doc(ws, store, "big", "x" * 100_001)
+
+
+class FakeEmbedder:
+    """Deterministic vectors: one-hot per distinctive word, so cosine works."""
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        out = []
+        for t in texts:
+            v = [0.0] * 8
+            low = t.lower()
+            for i, w in enumerate(["tool", "memory", "verif", "pasta", "port", "claim", "skill", "other"]):
+                if w in low:
+                    v[i] = 1.0
+            if not any(v):
+                v[7] = 1.0
+            out.append(v)
+        return out
+
+
+def test_vector_search_ranks_by_embedding(tmp_path: Path) -> None:
+    from five.library import index_vectors, search_docs_vector
+
+    store = Store(tmp_path / "state.db")
+    seed_library(tmp_path)
+    (tmp_path / "library" / "pasta.md").write_text("# Pasta\ntags: food\n\nBoil the pasta.\n")
+    assert index_vectors(tmp_path, store, FakeEmbedder()) == 5
+    hits = search_docs_vector(tmp_path, store, "how do I verify a claim", FakeEmbedder())
+    assert hits[0]["id"] == "verification"
+    hits = search_docs_vector(tmp_path, store, "boil pasta", FakeEmbedder())
+    assert hits[0]["id"] == "pasta"
+    # no vectors at all -> falls back to word search
+    store2 = Store(tmp_path / "state2.db")
+    hits = search_docs_vector(tmp_path, store2, "verification protocol", FakeEmbedder())
+    assert hits and hits[0]["id"] == "verification"

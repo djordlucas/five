@@ -116,6 +116,48 @@ def rebuild_index(workspace: Path, store: Store) -> int:
     return len(seen)
 
 
+def index_vectors(workspace: Path, store: Store, embedder) -> int:
+    """Embed every doc body and store `library/<id>/vec` (JSON). Returns the
+    number indexed. `embedder` is any object with embed(texts) (see llm/embed)."""
+    import json as _json
+
+    files = _doc_files(workspace)
+    if not files:
+        return 0
+    vecs = embedder.embed([p.read_text(errors="replace")[:4000] for p in files])
+    for p, v in zip(files, vecs):
+        store.kv_set(f"library/{p.stem}/vec", _json.dumps(v))
+    return len(files)
+
+
+def _vec(store: Store, doc_id: str) -> list[float] | None:
+    import json as _json
+
+    raw = store.kv_get(f"library/{doc_id}/vec")
+    if not raw:
+        return None
+    try:
+        return _json.loads(raw)
+    except ValueError:
+        return None
+
+
+def search_docs_vector(workspace: Path, store: Store, query: str, embedder, limit: int = 10) -> list[dict]:
+    """Vector search: cosine over `library/<id>/vec`; falls back to word
+    search for docs without a vector."""
+    from .llm.embed import cosine
+
+    qv = embedder.embed([query])[0]
+    scored = []
+    for p in _doc_files(workspace):
+        v = _vec(store, p.stem)
+        score = cosine(qv, v) if v else 0.0
+        scored.append({"id": p.stem, "score": round(score, 4), "snippet": ""})
+    scored.sort(key=lambda h: -h["score"])
+    out = [h for h in scored if h["score"] > 0][:limit]
+    return out or search_docs(workspace, query, limit)
+
+
 def doc_count(store: Store) -> int:
     return sum(1 for k in store.kv_list("library/") if k.count("/") == 2 and k.endswith("/title"))
 

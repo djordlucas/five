@@ -67,6 +67,16 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
     journal = Journal(sqlite3.connect(cfg.db, check_same_thread=False))
     store = Store(cfg.state_db)
     rebuild_index(cfg.workspace, store)
+    embedder = None
+    if cfg.embed_endpoint and cfg.embed_model:
+        from ..llm.embed import Embedder
+        from ..library import index_vectors
+
+        embedder = Embedder(cfg.embed_endpoint, cfg.embed_model, cfg.mistral_api_key)
+        try:
+            index_vectors(cfg.workspace, store, embedder)
+        except Exception:
+            embedder = None  # embeddings are optional; word search remains
     if agent is not None and agent.journal is None:
         agent.journal = journal
     _selfmod = None
@@ -81,6 +91,8 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
         _selfmod = selfmod
         loop = AgentLoop(llm, queue, dispatcher, journal, store, max_steps=cfg.max_steps, window_tokens=cfg.context_tokens)
         agent = Agent(cfg, llm, queue, journal, store, loop)
+    if embedder is not None and agent is not None and agent.loop is not None:
+        agent.loop.dispatcher.registry.embedder = embedder
     ticker = Ticker(cfg, agent, store, journal, executor)
 
     from contextlib import asynccontextmanager

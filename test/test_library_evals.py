@@ -166,3 +166,20 @@ def test_E8_self_written_doc_discoverable(tmp_path: Path) -> None:
     hits = search_docs(tmp_path, "do the thing skill procedure")
     assert hits[0]["id"] == "my-skill"
     assert "Do the thing" in read_doc(tmp_path, "my-skill")
+
+
+def test_E9_vector_search_when_embeddings_configured(tmp_path: Path) -> None:
+    """With an embedder wired, library_search ranks by vector cosine."""
+    from five.library import index_vectors, search_docs_vector
+    from test_library import FakeEmbedder
+
+    store, registry, _ = make_env(tmp_path)
+    (tmp_path / "library" / "pasta.md").write_text("# Pasta\ntags: food\n\nBoil the pasta.\n")
+    index_vectors(tmp_path, store, FakeEmbedder())
+    registry.embedder = FakeEmbedder()
+    impl = BUILTINS["library_search"][1]
+    out = impl({"query": "boil pasta"}, tmp_path, store, registry)
+    assert out.splitlines()[0].startswith("- pasta ")
+    # without embedder -> word search still works
+    out = impl({"query": "verification protocol"}, tmp_path, store, None)
+    assert "verification" in out.splitlines()[0]
