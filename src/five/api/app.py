@@ -206,9 +206,11 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
         return store.goal_create(gid, description)
 
     @app.get("/api/v1/library")
-    def library_list() -> dict:
-        from ..library import list_docs
+    def library_list(query: str = "") -> dict:
+        from ..library import list_docs, search_docs
 
+        if query.strip():
+            return {"docs": search_docs(cfg.workspace, query)}
         return {"docs": list_docs(cfg.workspace)}
 
     @app.get("/api/v1/library/{doc_id}")

@@ -34,6 +34,17 @@ export function Library() {
       .finally(() => setLoaded(true));
   }, []);
 
+  // Server-side search (debounced) when the filter is non-empty.
+  useEffect(() => {
+    const q = query.trim();
+    const t = setTimeout(() => {
+      void get<{ docs: DocMeta[] }>(q ? `/library?query=${encodeURIComponent(q)}` : '/library')
+        .then((p) => setDocs(p.docs))
+        .catch(() => {});
+    }, 250);
+    return () => clearTimeout(t);
+  }, [query]);
+
   const reload = () =>
     void get<{ docs: DocMeta[] }>('/library').then((p) => setDocs(p.docs)).catch(() => {});
 
@@ -73,9 +84,7 @@ export function Library() {
     }
   };
 
-  const shown = query.trim()
-    ? docs.filter((d) => (d.id + ' ' + d.title + ' ' + d.tags).toLowerCase().includes(query.trim().toLowerCase()))
-    : docs;
+  const shown = docs;
 
   return (
     <div class={styles.page}>

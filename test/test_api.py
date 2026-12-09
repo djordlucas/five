@@ -257,3 +257,11 @@ def test_library_write_delete_endpoints(tmp_path: Path) -> None:
         assert c.post("/api/v1/library/notes", json={"content": "# x\n", "overwrite": True}).status_code == 200
         assert c.request("DELETE", "/api/v1/library/notes").status_code == 200
         assert c.get("/api/v1/library/notes").status_code == 400
+
+
+def test_library_search_query_param(tmp_path: Path) -> None:
+    with make_client(tmp_path) as c:
+        r = c.get("/api/v1/library?query=verification protocol").json()["docs"]
+        assert r and r[0]["id"] == "verification"
+        r = c.get("/api/v1/library?query=zzzqqq").json()["docs"]
+        assert r == []

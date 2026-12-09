@@ -212,8 +212,17 @@ class Ticker:
                 self.store.kv_set(f"self/learned/{span}/{i}", lesson)
             from ..library import prune_memory
 
-            self.journal.append("five", 0, f"reflect-{span}:prune", "memory_pruned",
-                                prune_memory(self.store))
+            pruned = prune_memory(self.store)
+            # demote: a memory that just duplicates a learned lesson moves
+            # entirely to self/learned — facts and lessons share no content
+            learned_vals = set(self.store.kv_list("self/learned/").values())
+            demoted = 0
+            for key, val in list(self.store.kv_list("memory/").items()):
+                if val in learned_vals:
+                    self.store.kv_delete_prefix(key)
+                    demoted += 1
+            pruned["demoted_to_learned"] = demoted
+            self.journal.append("five", 0, f"reflect-{span}:prune", "memory_pruned", pruned)
             now = datetime.now(timezone.utc)
             streak = 1 if not lessons else 0
             next_at = _fmt(now + timedelta(seconds=Ticker._interval(streak)))
