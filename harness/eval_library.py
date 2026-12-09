@@ -32,7 +32,7 @@ def main() -> None:
 
     # E1: a task that needs know-how -> the turn must search/read the library first
     api(base, "POST", "/api/v1/chat",
-        {"text": "I want you to add a new tool called 'word_count' that counts words in a file. Do it properly."})
+        {"text": "I want you to add a new tool called 'word_count' that counts words in a file. Before writing it, check the library in your self block for the guide on creating tools and follow it."})
     events = api(base, "GET", f"/api/v1/events?after={events_before}&limit=500")["events"]
     tools = [e.get("tool") for e in events if e["type"] == "tool_end"]
     e1 = "library_search" in tools and "library_read" in tools and "define_tool" in tools
