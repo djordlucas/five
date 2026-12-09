@@ -18,7 +18,7 @@ SELF_KEYS = ("self/identity", "self/persona", "self/capabilities", "self/learned
 
 
 def self_model_block(store: Store, tool_names: list[str], agent_id: str = "five",
-                     now: datetime | None = None) -> str:
+                     now: datetime | None = None, workspace=None) -> str:
     """Assemble the `## Self` markdown for one turn. Empty string when there
     is nothing to say (no tools, no self/* rows) — the builder skips it."""
     now = now or datetime.now(timezone.utc)
@@ -34,6 +34,11 @@ def self_model_block(store: Store, tool_names: list[str], agent_id: str = "five"
             lines.append(f"- {key[len(SELF_PREFIX):]}: {value}")
     lines.append(f"- library: {doc_count(store)} docs")
     lines.append(f"- memory: {len(store.kv_list('memory/'))} facts")
+    if workspace is not None:
+        from .library import list_docs
+
+        for d in list_docs(workspace)[:10]:
+            lines.append(f"- library/{d['id']}: {d['title']}")
     learned = store.kv_list("self/learned/")
     for key in sorted(learned)[-5:]:
         lines.append(f"- learned: {learned[key]}")

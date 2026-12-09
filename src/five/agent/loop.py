@@ -149,7 +149,7 @@ class AgentLoop:
         self_model = ""
         if self.store is not None:
             names = [t.name for t in self.dispatcher.registry.specs()]
-            self_model = self_model_block(self.store, names)
+            self_model = self_model_block(self.store, names, workspace=self.dispatcher.workspace)
         always = {t for t in ("library_list", "library_search", "library_read", "library_write", "library_delete")}
         return BuildInput(system_core=system, tools=tools, history=history,
                           summary=summary, scratchpad=[], self_model=self_model, always_tools=always)
