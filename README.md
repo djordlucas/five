@@ -97,6 +97,8 @@ JSON over HTTP; writes need `content-type: application/json`.
 | POST | `/api/v1/goals` | create one: `{id?, description}` — the tick gives each active goal a `pursue` process (id = goal id) |
 | GET | `/api/v1/library` | the knowledge library's documents: `{docs: [{id, title, tags, chars}]}` |
 | GET | `/api/v1/library/{id}` | one document's full content: `{id, content}` |
+| POST | `/api/v1/library/{id}` | write/replace a document: `{content, overwrite?}` |
+| DELETE | `/api/v1/library/{id}` | delete a document |
 | GET | `/api/v1/approvals?status=pending` | pending tool activations (from `define_tool`) |
 | POST | `/api/v1/approvals/{id}` | decide one: `{decision: "approved"|"refused", by?}` — approved tools are hot-loaded |
 

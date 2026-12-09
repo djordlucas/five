@@ -129,3 +129,20 @@ def test_hybrid_ranking_blends_vector_and_word(tmp_path: Path) -> None:
     __import__("five.library", fromlist=["index_vectors"]).index_vectors(tmp_path, store, emb)
     hits = search_docs_vector(tmp_path, store, "verify a claim", emb)
     assert hits[0]["id"] == "verification"
+
+
+def test_prune_memory_dedups_and_caps(tmp_path: Path) -> None:
+    from five.library import prune_memory
+
+    store = Store(tmp_path / "state.db")
+    for i in range(5):
+        store.kv_set(f"memory/t{i}/a", "same fact")
+    store.kv_set("memory/t6/b", "unique fact")
+    out = prune_memory(store, keep=200)
+    assert out["duplicates"] == 4
+    assert len(store.kv_list("memory/")) == 2
+    for i in range(250):
+        store.kv_set(f"memory/x{i}/k", f"fact {i}")
+    out = prune_memory(store, keep=200)
+    assert out["evicted"] == 52  # 252 total - 200 kept
+    assert len(store.kv_list("memory/")) == 200

@@ -49,6 +49,10 @@ def _fmt(dt: datetime) -> str:
     return dt.isoformat(timespec="milliseconds")
 
 
+def now_ts() -> float:
+    return datetime.now(timezone.utc).timestamp()
+
+
 class Ticker:
     """Supervised tick loop. All spawned work is tracked and cancelled on stop."""
 
@@ -66,6 +70,7 @@ class Ticker:
         self._stopping = False
         self._turn_had_tools = False
         self._reflecting = False
+        self._last_embed = 0.0
 
     # -- lifecycle --
 
@@ -122,6 +127,14 @@ class Ticker:
         for ev in self.journal.after(self._last_seen):
             self._last_seen = ev["seq"]
             self._apply_event(ev)
+        # Re-embed library vectors hourly when embeddings are configured, so
+        # docs edited outside library_write don't keep stale vectors.
+        reg = getattr(self.agent.loop.dispatcher.registry, "embedder", None) if self.agent.loop else None
+        if reg is not None and now_ts() - self._last_embed > 3600:
+            from ..library import index_vectors
+
+            index_vectors(self.agent.cfg.workspace, self.store, reg)
+            self._last_embed = now_ts()
         # Reap tool containers whose turn died mid-run.
         if self.executor is not None and hasattr(self.executor, "reap_orphans"):
             await self.executor.reap_orphans()
@@ -197,6 +210,10 @@ class Ticker:
                 lessons = [l for l in lessons if l]
             for i, lesson in enumerate(lessons):
                 self.store.kv_set(f"self/learned/{span}/{i}", lesson)
+            from ..library import prune_memory
+
+            self.journal.append("five", 0, f"reflect-{span}:prune", "memory_pruned",
+                                prune_memory(self.store))
             now = datetime.now(timezone.utc)
             streak = 1 if not lessons else 0
             next_at = _fmt(now + timedelta(seconds=Ticker._interval(streak)))

@@ -217,6 +217,21 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
 
         return {"id": doc_id, "content": read_doc(cfg.workspace, doc_id)}
 
+    @app.post("/api/v1/library/{doc_id}")
+    def library_put(doc_id: str, body: dict) -> dict:
+        from ..library import write_doc
+
+        embedder = getattr(getattr(getattr(agent, "loop", None), "dispatcher", None), "registry", None)
+        embedder = getattr(embedder, "embedder", None) if embedder is not None else None
+        return {"ok": write_doc(cfg.workspace, store, doc_id, str(body.get("content") or ""),
+                                overwrite=bool(body.get("overwrite", False)), embedder=embedder)}
+
+    @app.delete("/api/v1/library/{doc_id}")
+    def library_del(doc_id: str) -> dict:
+        from ..library import delete_doc
+
+        return {"ok": delete_doc(cfg.workspace, store, doc_id)}
+
     @app.get("/api/v1/approvals")
     def approvals_list(status: str = "pending") -> dict:
         selfmod = getattr(app.state, "selfmod", None)

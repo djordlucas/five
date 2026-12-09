@@ -245,3 +245,15 @@ def test_library_endpoints(tmp_path: Path) -> None:
         doc = c.get("/api/v1/library/define-tool").json()
         assert "stdin" in doc["content"]
         assert c.get("/api/v1/library/../state.db").status_code in (400, 404)
+
+
+def test_library_write_delete_endpoints(tmp_path: Path) -> None:
+    with make_client(tmp_path) as c:
+        r = c.post("/api/v1/library/notes", json={"content": "# Notes\n\nhello\n"})
+        assert r.status_code == 200
+        assert "hello" in c.get("/api/v1/library/notes").json()["content"]
+        # no overwrite -> 400
+        assert c.post("/api/v1/library/notes", json={"content": "# x\n"}).status_code == 400
+        assert c.post("/api/v1/library/notes", json={"content": "# x\n", "overwrite": True}).status_code == 200
+        assert c.request("DELETE", "/api/v1/library/notes").status_code == 200
+        assert c.get("/api/v1/library/notes").status_code == 400

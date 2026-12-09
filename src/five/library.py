@@ -252,3 +252,23 @@ def seed_library(workspace: Path) -> None:
     d.mkdir(parents=True, exist_ok=True)
     for doc_id, (title, tags, body) in DEFAULT_DOCS.items():
         (d / f"{doc_id}.md").write_text(f"# {title}\ntags: {tags}\n\n{body}\n")
+
+
+def prune_memory(store: Store, keep: int = 200) -> dict:
+    """Memory hygiene: drop exact-duplicate facts and cap the count (newest
+    keys kept). Returns what was removed."""
+    mems = store.kv_list("memory/")
+    seen: dict[str, str] = {}
+    dups = []
+    for key in sorted(mems):
+        if mems[key] in seen:
+            dups.append(key)
+        else:
+            seen[mems[key]] = key
+    for key in dups:
+        store.kv_delete_prefix(key)
+    remaining = sorted(store.kv_list("memory/"))
+    excess = remaining[:-keep] if len(remaining) > keep else []
+    for key in excess:
+        store.kv_delete_prefix(key)
+    return {"duplicates": len(dups), "evicted": len(excess)}

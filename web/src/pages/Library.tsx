@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { get, message } from '../api/client';
+import { call, get, message, post } from '../api/client';
 import { Markdown } from '../markdown';
 import styles from './Library.module.css';
 
@@ -22,6 +22,8 @@ export function Library() {
   const [docs, setDocs] = useState<DocMeta[]>([]);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Doc | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -32,10 +34,40 @@ export function Library() {
       .finally(() => setLoaded(true));
   }, []);
 
+  const reload = () =>
+    void get<{ docs: DocMeta[] }>('/library').then((p) => setDocs(p.docs)).catch(() => {});
+
   const open = async (id: string) => {
     setError(null);
+    setEditing(false);
     try {
       setSelected(await get<Doc>(`/library/${id}`));
+    } catch (e) {
+      setError(message(e));
+    }
+  };
+
+  const save = async () => {
+    if (!selected) return;
+    setError(null);
+    try {
+      await post(`/library/${selected.id}`, { content: draft, overwrite: true });
+      setEditing(false);
+      await open(selected.id);
+      reload();
+    } catch (e) {
+      setError(message(e));
+    }
+  };
+
+  const remove = async () => {
+    if (!selected) return;
+    setError(null);
+    try {
+      await call('DELETE', `/library/${selected.id}`);
+      setSelected(null);
+      setEditing(false);
+      reload();
     } catch (e) {
       setError(message(e));
     }
@@ -83,8 +115,33 @@ export function Library() {
         <section class={styles.reader}>
           {selected ? (
             <>
-              <h3>{selected.title}</h3>
-              <Markdown text={selected.content} class={styles.md} />
+              <div class={styles.readerHead}>
+                <h3>{selected.title}</h3>
+                <span class={styles.readerActions}>
+                  {editing ? (
+                    <>
+                      <button type="button" onClick={() => void save()}>Save</button>
+                      <button type="button" onClick={() => setEditing(false)}>Cancel</button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" onClick={() => { setDraft(selected.content); setEditing(true); }}>Edit</button>
+                      <button type="button" onClick={() => void remove()}>Delete</button>
+                    </>
+                  )}
+                </span>
+              </div>
+              {editing ? (
+                <textarea
+                  class={styles.editor}
+                  rows={24}
+                  value={draft}
+                  aria-label="Edit document"
+                  onInput={(e) => setDraft(e.currentTarget.value)}
+                />
+              ) : (
+                <Markdown text={selected.content} class={styles.md} />
+              )}
             </>
           ) : (
             <p class="muted">Select a document to read it.</p>
