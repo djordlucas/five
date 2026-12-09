@@ -176,9 +176,12 @@ def _builtin_memory_write(args: dict, workspace: Path, store=None, ctx=None) -> 
         raise ValueError("fact is required")
     if len(fact) > 4000:
         raise ValueError("a fact is at most 4000 characters")
+    import re as _re
+
     from ..state.journal import utcnow
 
-    key = f"memory/{utcnow()}/{fact[:40]}"
+    slug = _re.sub(r"[^a-z0-9]+", "-", fact.lower())[:40].strip("-") or "fact"
+    key = f"memory/{utcnow()}/{slug}"
     store.kv_set(key, fact)
     return f"saved {key}"
 
