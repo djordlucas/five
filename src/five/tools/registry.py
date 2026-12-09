@@ -123,7 +123,13 @@ def _builtin_library_search(args: dict, workspace: Path, store=None, ctx=None) -
         hits = search_docs(workspace, query)
     if not hits:
         return "(no matches)"
-    return "\n".join(f"- {h['id']} (score {h['score']}): {h['snippet']}".rstrip(": ") for h in hits)
+    lines = []
+    for h in hits:
+        line = f"- {h['id']} (score {h['score']})"
+        if h["snippet"]:
+            line += f": {h['snippet']}"
+        lines.append(line)
+    return "\n".join(lines)
 
 
 def _builtin_library_read(args: dict, workspace: Path, store=None, ctx=None) -> str:

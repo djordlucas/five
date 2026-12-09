@@ -45,10 +45,6 @@ def run(coro):
     return asyncio.run(coro)
 
 
-def call_names(llm: ScriptedLlm, script_idx: int = -1) -> list[str]:
-    return [c.name for call in llm.calls for c in []]  # placeholder, replaced below
-
-
 def tool_sequence(script: list[Completion]) -> list[str]:
     return [c.name for comp in script if comp.tool_calls for c in comp.tool_calls]
 
@@ -64,7 +60,9 @@ def test_E1_discovery_before_define_tool(tmp_path: Path) -> None:
     ]
     llm = ScriptedLlm(script)
     loop = AgentLoop(llm, CallQueue(4), dispatcher, store=make_env(tmp_path)[0], max_steps=12, run_id="e1")
-    res = run(loop.run([__import__("five.llm.client", fromlist=["Message"]).Message(role="user", content="add a web-search tool")], "sys"))
+    from five.llm.client import Message
+
+    res = run(loop.run([Message(role="user", content="add a web-search tool")], "sys"))
     seq = tool_sequence(script)
     assert seq.index("library_search") < seq.index("define_tool")
     assert seq.index("library_read") < seq.index("define_tool")
@@ -126,10 +124,14 @@ def test_E5_seed_once_selfblock_counts(tmp_path: Path) -> None:
     from five.selfmodel import self_model_block
 
     block = self_model_block(store, ["library_list"])
-    assert f"library: {len(__import__('five.library', fromlist=['DEFAULT_DOCS']).DEFAULT_DOCS)} docs" in block
+    from five.library import DEFAULT_DOCS
+
+    assert f"library: {len(DEFAULT_DOCS)} docs" in block
     assert "memory: 0 facts" in block
     seed_library(tmp_path)  # again: no change
-    assert doc_count(store) == len(__import__("five.library", fromlist=["DEFAULT_DOCS"]).DEFAULT_DOCS)
+    from five.library import DEFAULT_DOCS
+
+    assert doc_count(store) == len(DEFAULT_DOCS)
 
 
 def test_E6_write_requires_overwrite(tmp_path: Path) -> None:

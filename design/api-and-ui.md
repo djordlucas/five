@@ -57,6 +57,7 @@ the UI clears its view and keeps following from the new `lastSeq`.
 | `FIVE_TOOL_SLOTS` | `4` | tool calls in parallel per turn |
 | `FIVE_MAX_STEPS` | `12` | model calls per turn cap |
 | `FIVE_TICK_MS` | `1000` | scheduler tick interval |
+| `FIVE_EMBED_ENDPOINT` / `FIVE_EMBED_MODEL` | unset | optional embeddings endpoint/model for the library's vector search; unset = word search only |
 | `FIVE_TOKEN_BUDGET_PER_RUN` | `0` (unlimited) | per-run token budget, enforced by the queue (hosted backends) |
 | `FIVE_TOOL_EXECUTOR` | `podman` | `podman` (production) or `local` (dev/test subprocess) — `local` is refused when `FIVE_API_ADDR` binds non-loopback |
 | `FIVE_WORKSPACE` | cwd (podman: `/workspace`) | where all data lives, under `.five/` |
