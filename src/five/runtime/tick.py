@@ -77,6 +77,7 @@ class Ticker:
     def start(self) -> None:
         if self._task is None or self._task.done():
             self._stopping = False
+            self._last_embed = now_ts()  # startup already indexed vectors
             self._task = asyncio.create_task(self._run(), name="five-tick")
 
     async def stop(self) -> None:
