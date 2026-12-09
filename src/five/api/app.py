@@ -221,8 +221,9 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
     def library_put(doc_id: str, body: dict) -> dict:
         from ..library import write_doc
 
-        embedder = getattr(getattr(getattr(agent, "loop", None), "dispatcher", None), "registry", None)
-        embedder = getattr(embedder, "embedder", None) if embedder is not None else None
+        registry = getattr(getattr(agent, "loop", None), "dispatcher", None)
+        registry = getattr(registry, "registry", None)
+        embedder = getattr(registry, "embedder", None) if registry is not None else None
         return {"ok": write_doc(cfg.workspace, store, doc_id, str(body.get("content") or ""),
                                 overwrite=bool(body.get("overwrite", False)), embedder=embedder)}
 

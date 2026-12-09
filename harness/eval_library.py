@@ -10,7 +10,6 @@ import argparse
 import json
 import sys
 import urllib.request
-from pathlib import Path
 
 
 def api(base: str, method: str, path: str, body: dict | None = None):
