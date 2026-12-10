@@ -46,6 +46,7 @@ def make_config(tmp_path: Path) -> Config:
         state_db=tmp_path / ".five" / "state.db",
         api_addr="127.0.0.1:5555",
         cors_origins="http://localhost:5173",
+        embed_endpoint="", embed_model="", memory_cap=5000,
     )
 
 
@@ -234,3 +235,33 @@ def test_same_origin_write_allowed_foreign_refused(tmp_path: Path) -> None:
         r = c.post("/api/v1/chat", json={"text": "hi"}, headers={"Origin": "http://evil.example"})
         assert r.status_code == 403
         assert "cross-origin" in r.json()["error"]["message"]
+
+
+def test_library_endpoints(tmp_path: Path) -> None:
+    with make_client(tmp_path) as c:
+        docs = c.get("/api/v1/library").json()["docs"]
+        ids = [d["id"] for d in docs]
+        assert "define-tool" in ids
+        doc = c.get("/api/v1/library/define-tool").json()
+        assert "stdin" in doc["content"]
+        assert c.get("/api/v1/library/../state.db").status_code in (400, 404)
+
+
+def test_library_write_delete_endpoints(tmp_path: Path) -> None:
+    with make_client(tmp_path) as c:
+        r = c.post("/api/v1/library/notes", json={"content": "# Notes\n\nhello\n"})
+        assert r.status_code == 200
+        assert "hello" in c.get("/api/v1/library/notes").json()["content"]
+        # no overwrite -> 400
+        assert c.post("/api/v1/library/notes", json={"content": "# x\n"}).status_code == 400
+        assert c.post("/api/v1/library/notes", json={"content": "# x\n", "overwrite": True}).status_code == 200
+        assert c.request("DELETE", "/api/v1/library/notes").status_code == 200
+        assert c.get("/api/v1/library/notes").status_code == 400
+
+
+def test_library_search_query_param(tmp_path: Path) -> None:
+    with make_client(tmp_path) as c:
+        r = c.get("/api/v1/library?query=verification protocol").json()["docs"]
+        assert r and r[0]["id"] == "verification"
+        r = c.get("/api/v1/library?query=zzzqqq").json()["docs"]
+        assert r == []

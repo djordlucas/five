@@ -61,8 +61,22 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
     import sqlite3
 
     cfg.home.mkdir(parents=True, exist_ok=True)
+    from ..library import rebuild_index, seed_library
+
+    seed_library(cfg.workspace)
     journal = Journal(sqlite3.connect(cfg.db, check_same_thread=False))
     store = Store(cfg.state_db)
+    rebuild_index(cfg.workspace, store)
+    embedder = None
+    if cfg.embed_endpoint and cfg.embed_model:
+        from ..llm.embed import Embedder
+        from ..library import index_vectors
+
+        embedder = Embedder(cfg.embed_endpoint, cfg.embed_model, cfg.mistral_api_key)
+        try:
+            index_vectors(cfg.workspace, store, embedder)
+        except Exception:
+            embedder = None  # embeddings are optional; word search remains
     if agent is not None and agent.journal is None:
         agent.journal = journal
     _selfmod = None
@@ -77,6 +91,8 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
         _selfmod = selfmod
         loop = AgentLoop(llm, queue, dispatcher, journal, store, max_steps=cfg.max_steps, window_tokens=cfg.context_tokens)
         agent = Agent(cfg, llm, queue, journal, store, loop)
+    if embedder is not None and agent is not None and agent.loop is not None:
+        agent.loop.dispatcher.registry.embedder = embedder
     ticker = Ticker(cfg, agent, store, journal, executor)
 
     from contextlib import asynccontextmanager
@@ -188,6 +204,36 @@ def create_app(cfg: Config, agent: Agent | None = None, queue: CallQueue | None 
             raise ValueError("description must be a non-empty string")
         gid = str(body.get("id", "")).strip() or f"goal-{journal.last_seq() + 1}"
         return store.goal_create(gid, description)
+
+    @app.get("/api/v1/library")
+    def library_list(query: str = "") -> dict:
+        from ..library import list_docs, search_docs
+
+        if query.strip():
+            return {"docs": search_docs(cfg.workspace, query)}
+        return {"docs": list_docs(cfg.workspace)}
+
+    @app.get("/api/v1/library/{doc_id}")
+    def library_get(doc_id: str) -> dict:
+        from ..library import read_doc
+
+        return {"id": doc_id, "content": read_doc(cfg.workspace, doc_id)}
+
+    @app.post("/api/v1/library/{doc_id}")
+    def library_put(doc_id: str, body: dict) -> dict:
+        from ..library import write_doc
+
+        registry = getattr(getattr(agent, "loop", None), "dispatcher", None)
+        registry = getattr(registry, "registry", None)
+        embedder = getattr(registry, "embedder", None) if registry is not None else None
+        return {"ok": write_doc(cfg.workspace, store, doc_id, str(body.get("content") or ""),
+                                overwrite=bool(body.get("overwrite", False)), embedder=embedder)}
+
+    @app.delete("/api/v1/library/{doc_id}")
+    def library_del(doc_id: str) -> dict:
+        from ..library import delete_doc
+
+        return {"ok": delete_doc(cfg.workspace, store, doc_id)}
 
     @app.get("/api/v1/approvals")
     def approvals_list(status: str = "pending") -> dict:

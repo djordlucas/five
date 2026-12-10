@@ -70,6 +70,8 @@ environment only; `.env.example` lists every variable:
 | `FIVE_TOOL_SLOTS` | `4` | tool calls in parallel per turn |
 | `FIVE_MAX_STEPS` | `12` | model calls per turn |
 | `FIVE_TICK_MS` | `1000` | scheduler tick interval |
+| `FIVE_EMBED_ENDPOINT` / `FIVE_EMBED_MODEL` | unset | optional embeddings endpoint/model for the library's vector search; unset = word search only |
+| `FIVE_MEMORY_CAP` | `5000` | cap on long-term memory entries (`memory/*`); reflect prunes to this |
 | `FIVE_TOKEN_BUDGET_PER_RUN` | `0` (unlimited) | per-run token budget, enforced by the queue |
 | `FIVE_TOOL_EXECUTOR` | `podman` | `podman` (production) or `local` (dev/test; refused on non-loopback API) |
 | `FIVE_WORKSPACE` | current directory (podman: `/workspace`) | where everything lives, under `.five/` |
@@ -94,6 +96,10 @@ JSON over HTTP; writes need `content-type: application/json`.
 | GET | `/api/v1/processes` | the scheduled processes: `{processes: [{id, kind, state, nextAt, failures, …}]}` |
 | GET | `/api/v1/goals` | the goals: `{goals: [{id, description, status, parentId?}]}` |
 | POST | `/api/v1/goals` | create one: `{id?, description}` — the tick gives each active goal a `pursue` process (id = goal id) |
+| GET | `/api/v1/library?query=` | the library's documents, or ranked search results when `query` is set: `{docs: [...]}` |
+| GET | `/api/v1/library/{id}` | one document's full content: `{id, content}` |
+| POST | `/api/v1/library/{id}` | write/replace a document: `{content, overwrite?}` |
+| DELETE | `/api/v1/library/{id}` | delete a document |
 | GET | `/api/v1/approvals?status=pending` | pending tool activations (from `define_tool`) |
 | POST | `/api/v1/approvals/{id}` | decide one: `{decision: "approved"|"refused", by?}` — approved tools are hot-loaded |
 
@@ -110,10 +116,11 @@ JSON over HTTP; writes need `content-type: application/json`.
 | `src/five/context.py` | context management: token estimate + calibration, waterfall builder, trim, 90% warning, compaction at 75% |
 | `src/five/runtime/` | the scheduler tick (processes, goals, queued messages, reflect) |
 | `src/five/selfmodel.py` | the `## Self` block, rebuilt from live state every turn |
+| `src/five/library.py` | the knowledge library (design/knowledge-library.md, ADR-001): long-form guides in `<workspace>/library/*.md`, kv index, `library_list/search/read/write/delete` tools, seeded guides, self-block counts; vector search via optional `FIVE_EMBED_ENDPOINT`/`FIVE_EMBED_MODEL` (`library/<id>/vec` in kv), word search as fallback |
 | `src/five/verify.py` | the verification checker: pure functions over (claim, cached page); fetched pages are cached under `pages/` |
 | `src/five/tools/` | the tool registry (hot-loaded `.five/tools/`), built-ins, dispatcher (parallel calls, retries, spill), `LocalExecutor` |
 | `harness/` | the news-desk protocol runner: a 30-min experiment run over the HTTP API, reporting code-verified claim counts |
-| `web/` | the web UI (Preact + Vite), served separately: Chat (live turn view over the SSE event stream, approvals) and Work (goals, processes, pause/resume) |
+| `web/` | the web UI (Preact + Vite), served separately: Chat, Work, Events, Library, Config |
 | `test/` | pytest, with the model stubbed — nothing calls a real model |
 | `Containerfile`, `compose.yaml`, `Makefile` | the container setup and the everyday commands |
 | `docs/` | the logo |

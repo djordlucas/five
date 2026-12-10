@@ -5,6 +5,7 @@ import { startEvents, startPolling, stopEvents, stopPolling } from './live';
 import { Chat } from './pages/Chat';
 import { Config } from './pages/Config';
 import { Events } from './pages/Events';
+import { Library } from './pages/Library';
 import { NotFound } from './pages/NotFound';
 import { Work } from './pages/Work';
 
@@ -26,6 +27,7 @@ export function App() {
           <Route path="/work" component={Work} />
           <Route path="/events" component={Events} />
           <Route path="/config" component={Config} />
+          <Route path="/library" component={Library} />
           <Route default component={NotFound} />
         </Router>
       </Shell>

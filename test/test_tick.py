@@ -32,6 +32,7 @@ def make_config(tmp_path: Path) -> Config:
         workspace=tmp_path, home=tmp_path / ".five", db=tmp_path / ".five" / "journal.db",
         state_db=tmp_path / ".five" / "state.db", api_addr="127.0.0.1:5555",
         cors_origins="http://localhost:5173",
+        embed_endpoint="", embed_model="", memory_cap=5000,
     )
 
 
